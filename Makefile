@@ -1,0 +1,41 @@
+.PHONY: help install install-ml dev test lint format train docker clean
+
+help:
+	@echo "install     Install the web app dependencies"
+	@echo "install-ml  Install the language model dependencies"
+	@echo "dev         Run the app with reload on 127.0.0.1:5000"
+	@echo "test        Run the test suite"
+	@echo "lint        Check style with ruff"
+	@echo "format      Format the code with ruff"
+	@echo "train       Train the fallback model (DATA=path/to/news.csv)"
+	@echo "docker      Build the Docker image"
+	@echo "clean       Remove caches"
+
+install:
+	python -m pip install -r requirements-dev.txt
+
+install-ml:
+	python -m pip install -r requirements-ml.txt
+
+dev:
+	FND_DEBUG=true python app.py
+
+test:
+	python -m pytest
+
+lint:
+	ruff check .
+
+format:
+	ruff check --fix .
+	ruff format .
+
+train:
+	python train.py --data $(DATA) --download-nltk
+
+docker:
+	docker build -t fake-news-detector:latest .
+
+clean:
+	find . -name __pycache__ -type d -prune -exec rm -rf {} +
+	rm -rf .pytest_cache .ruff_cache .coverage htmlcov

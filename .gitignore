@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+env/
+
+# Model artifacts created by train.py
+model.pkl
+vector.pkl
+metrics.json
+data/
+
+# Environments and editors
+.env
+.idea/
+.vscode/
+.DS_Store
+
+# Test and tool caches
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Hugging Face cache inside the repo
+.cache/

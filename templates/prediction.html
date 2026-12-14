@@ -3,204 +3,115 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Analysis Report | Veritas AI</title>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600;700;800&display=swap" rel="stylesheet">
-    <style>
-        :root {
-            --primary: #2563eb;
-            --bg: #f8fafc;
-            --purple: #a855f7;
-            --pink: #ec4899;
-            --success: #10b981;
-            --danger: #ef4444;
-            --text-muted: #64748b;
-        }
-        body {
-            font-family: 'Plus Jakarta Sans', sans-serif;
-            background-color: var(--bg-color);
-            color: var(--text-dark);
-            min-height: 100vh;
-        }
-        
-        .container { max-width: 700px; margin: 0 auto; text-align: center; }
-
-        /* Top Navigation Header */
-        header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 1.5rem 6%;
-            background: rgba(255, 255, 255, 0.8);
-            backdrop-filter: blur(1px);
-            position: sticky;
-            top: 0;
-            z-index: 100;
-        }
-
-        .logo {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            font-weight: 800;
-            font-size: 1.4rem;
-            letter-spacing: -0.5px;
-        }
-        .logo i {
-            color: #ec4899;
-            font-size: 1.6rem;
-        }
-
-        /* Status Badge in Top Right */
-        .status-pill {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            padding: 10px 20px;
-            border-radius: 100px;
-            font-size: 0.85rem;
-            font-weight: 600;
-            background: #fff;
-            border: 1px solid var(--border-color);
-            box-shadow: 0 4px 12px rgba(0,0,0,0.03);
-            transition: 0.3s;
-        }
-        .status-pill.online { color: #db2777; background: #fdf2f8; border-color: #fbcfe8; }
-        .status-pill.offline { color: #64748b; background: #f1f5f9; }
-
-        .result-card {
-            background: white;
-            border-radius: 32px;
-            padding: 50px;
-            box-shadow: 0 20px 50px rgba(0,0,0,0.05);
-            border: 1px solid #e2e8f0;
-        }
-
-        .method-tag {
-            display: inline-block;
-            padding: 6px 16px;
-            background: #f1f5f9;
-            border-radius: 100px;
-            font-size: 0.75rem;
-            font-weight: 800;
-            color: #64748b;
-            margin-bottom: 25px;
-            text-transform: uppercase;
-        }
-
-        /* Verdict Styling */
-        .verdict { font-size: 3rem; font-weight: 800; margin-bottom: 10px; letter-spacing: -1.5px; }
-        .fake { color: var(--danger); }
-        .real { color: var(--success); }
-        .error-text { color: var(--danger); text-transform: uppercase; }
-
-        /* Layout Grid */
-        .analysis-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 20px;
-            margin-top: 35px;
-            text-align: left;
-        }
-        .info-panel {
-            background: #f8fafc;
-            padding: 24px;
-            border-radius: 20px;
-            border: 1px solid #f1f5f9;
-        }
-        .panel-title { font-weight: 800; font-size: 0.85rem; margin-bottom: 8px; color: #334155; display: flex; align-items: center; gap: 8px; }
-        .panel-desc { font-size: 0.9rem; color: #64748b; line-height: 1.5; }
-
-        /* Confidence Bar */
-        .confidence-circle { height: 10px; background: #e2e8f0; border-radius: 10px; margin: 12px 0; overflow: hidden; }
-        .fill { height: 100%; background: linear-gradient(90deg, var(--purple), var(--pink)); border-radius: 10px; }
-
-        .btn-reset {
-            display: inline-flex;
-            align-items: center;
-            gap: 10px;
-            margin-top: 35px;
-            color: #64748b;
-            text-decoration: none;
-            font-weight: 700;
-            transition: 0.2s;
-        }
-        .btn-reset:hover { color: var(--primary); }
-    </style>
+    <title>Analysis report | Fake News Detector</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
 </head>
 <body>
 
     <header>
-        <div class="logo">
-            <i class="fas fa-shield-check"></i> Fake News Detector
-        </div>
+        <a class="logo" href="/">
+            <i class="fas fa-shield-halved" aria-hidden="true"></i> Fake News Detector
+        </a>
         <div id="status" class="status-pill">
-            <i class="fas fa-wave-pulse"></i> Initializing...
+            <i class="fas fa-bolt" aria-hidden="true"></i> Checking connection...
         </div>
     </header>
 
-    <div class="container">
-        <div class="header">
-            <i class="fas fa-shield-check"></i>
-        </div>
-
+    <main class="container">
         <div class="result-card">
-            <div class="method-tag">System Analysis: {{ method }}</div>
-            
-            {% if result == 'Error' %}
-                <h1 class="verdict error-text">
-                    <i class="fas fa-triangle-exclamation"></i> Input is Empty
+            <span class="method-tag">Method: {{ method }}</span>
+
+            {% if result == 'Error' or result == 'Unknown' %}
+                <h1 class="verdict error">
+                    <i class="fas fa-triangle-exclamation" aria-hidden="true"></i>
+                    {{ 'No result' if result == 'Unknown' else 'Could not check' }}
                 </h1>
-                <div class="info-panel" style="text-align: center; border-color: #fee2e2; background: #fef2f2;">
-                    <p style="color: var(--danger); font-weight: 600;">{{ reason }}</p>
+                <div class="analysis-grid">
+                    <div class="info-panel full">
+                        <div class="panel-title"><i class="fas fa-circle-info" aria-hidden="true"></i> What happened</div>
+                        <p class="panel-desc">{{ reason }}</p>
+                    </div>
                 </div>
             {% else %}
                 <h1 class="verdict {% if result == 'Fake' %}fake{% else %}real{% endif %}">
                     {% if result == 'Fake' %}
-                        <i class="fas fa-circle-exclamation"></i> Likely Fake
+                        <i class="fas fa-circle-exclamation" aria-hidden="true"></i> Likely fake or misleading
                     {% else %}
-                        <i class="fas fa-circle-check"></i> Likely Real
+                        <i class="fas fa-circle-check" aria-hidden="true"></i> Likely real
                     {% endif %}
                 </h1>
 
                 <div class="analysis-grid">
-                    <div class="info-panel" style="grid-column: span 2;">
-                        <div class="panel-title"><i class="fas fa-lightbulb"></i> Why this result?</div>
-                        <div class="panel-desc">{{ reason }}</div>
+                    <div class="info-panel full">
+                        <div class="panel-title"><i class="fas fa-lightbulb" aria-hidden="true"></i> Why this result</div>
+                        <p class="panel-desc">{{ reason }}</p>
                     </div>
 
                     <div class="info-panel">
-                        <div class="panel-title"><i class="fas fa-gauge-high"></i> Confidence</div>
-                        <div class="confidence-circle">
-                            <div class="fill" style="width: {{ confidence }}%"></div>
+                        <div class="panel-title"><i class="fas fa-gauge-high" aria-hidden="true"></i> Model confidence</div>
+                        <div class="confidence-bar" role="img" aria-label="Confidence {{ confidence }} percent">
+                            <div class="confidence-fill" style="width: {{ confidence }}%;"></div>
                         </div>
-                        <div class="panel-desc" style="font-weight: 800; color: var(--purple);">{{ confidence }}% Precision</div>
+                        <p class="panel-desc"><span class="confidence-value">{{ confidence }}%</span> confidence</p>
                     </div>
 
                     <div class="info-panel">
-                        <div class="panel-title"><i class="fas fa-microchip"></i> Engine</div>
-                        <div class="panel-desc">Neural cross-referencing and semantic analysis.</div>
+                        <div class="panel-title"><i class="fas fa-microchip" aria-hidden="true"></i> Engine</div>
+                        <p class="panel-desc">{{ method }}</p>
                     </div>
+
+                    {% if evidence %}
+                        <div class="info-panel full">
+                            <div class="panel-title"><i class="fas fa-list-check" aria-hidden="true"></i> Evidence</div>
+                            <ul class="evidence-list">
+                                {% for item in evidence %}
+                                    <li>
+                                        <span class="stance {{ item.stance }}">{{ item.stance }}</span>
+                                        <a href="{{ item.url }}" rel="noopener noreferrer nofollow" target="_blank">{{ item.source }}</a>
+                                        {% if item.title %}<span class="panel-desc">- {{ item.title }}</span>{% endif %}
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                        </div>
+                    {% endif %}
+
+                    {% if trail %}
+                        <div class="info-panel full">
+                            <div class="panel-title"><i class="fas fa-diagram-project" aria-hidden="true"></i> How the check ran</div>
+                            <ul class="trail-list">
+                                {% for step in trail %}
+                                    <li>
+                                        <span class="stage-name">{{ step.stage }}</span>
+                                        <span class="badge {{ step.status }}">{{ step.status }}</span>
+                                        <span>{{ step.detail }}</span>
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                        </div>
+                    {% endif %}
                 </div>
+
+                {% if truncated %}
+                    <div class="notice">
+                        <i class="fas fa-scissors" aria-hidden="true"></i>
+                        <span>The text was longer than the configured limit, so only the first part was analysed.</span>
+                    </div>
+                {% endif %}
             {% endif %}
 
-            <a href="/" class="btn-reset"><i class="fas fa-arrow-left"></i> Analyze another article</a>
+            <div class="notice">
+                <i class="fas fa-circle-info" aria-hidden="true"></i>
+                <span>Automated checks make mistakes. Treat this page as a first step and read the linked sources.</span>
+            </div>
+
+            <a href="/" class="btn-link">
+                <i class="fas fa-arrow-left" aria-hidden="true"></i> Check another story
+            </a>
         </div>
-    </div>
-    <script>
-        function checkStatus() {
-            const el = document.getElementById('status');
-            if(navigator.onLine) {
-                el.className = 'status-pill online';
-                el.innerHTML = '<i class="fas fa-bolt"></i> System Status: Online';
-            } else {
-                el.className = 'status-pill offline';
-                el.innerHTML = '<i class="fas fa-circle-xmark"></i> System Status: Offline';
-            }
-        }
-        window.addEventListener('online', checkStatus);
-        window.addEventListener('offline', checkStatus);
-        checkStatus();
-    </script>
+    </main>
+
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
 </body>
 </html>

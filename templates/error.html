@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ code }} | Fake News Detector</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+    <header>
+        <a class="logo" href="/">
+            <i class="fas fa-shield-halved" aria-hidden="true"></i> Fake News Detector
+        </a>
+    </header>
+
+    <main class="container">
+        <div class="result-card" style="text-align: center;">
+            <h1 class="verdict error">{{ code }}</h1>
+            <p class="panel-desc">{{ message }}</p>
+            <a href="/" class="btn-link"><i class="fas fa-arrow-left" aria-hidden="true"></i> Back to the checker</a>
+        </div>
+    </main>
+</body>
+</html>
