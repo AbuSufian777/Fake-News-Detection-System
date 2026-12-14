@@ -10,10 +10,19 @@ Paste a link or some text. The app first looks for real coverage of the same sto
 
 ---
 
+## Screenshots
+
+| Start page | Result page |
+| --- | --- |
+| ![Start page](docs/screenshot-home.png) | ![Result page](docs/screenshot-result.png) |
+
+Both screenshots come from a real run of this code: a BBC News article was scraped, the RoBERTa model answered, and the page shows the stages that ran.
+
 ## Contents
 
 - [Why this project](#why-this-project)
 - [How it works](#how-it-works)
+- [A verified run](#a-verified-run)
 - [Quick start](#quick-start)
 - [Run offline](#run-offline)
 - [Configuration](#configuration)
@@ -60,6 +69,34 @@ Rules that keep the output honest:
 - A stage that fails is logged and skipped. It never stops the request.
 - With no internet the app still works: the web stage is skipped and the model answers.
 - The text is cut on a sentence boundary before it goes to the model, not in the middle of a word.
+
+## A verified run
+
+These results come from this repository, not from a mock. The machine had `requirements-ml.txt` installed, then the app ran on `127.0.0.1`.
+
+Text about a central bank rate decision, sent to `/api/predict`:
+
+```json
+{"label": "Real", "confidence": 100.0, "method": "RoBERTa deep learning",
+ "trail": [{"stage": "web", "status": "miss", "detail": "no matching coverage found"},
+           {"stage": "transformer", "status": "hit", "detail": "Real at 100.0%"}]}
+```
+
+A sensational "miracle cure" text, sent to the same route:
+
+```json
+{"label": "Fake", "confidence": 100.0, "method": "RoBERTa deep learning"}
+```
+
+A live BBC News article (`https://www.bbc.co.uk/news/articles/cm04w2vdw7d0o`), sent as a URL:
+
+```json
+{"label": "Real", "confidence": 100.0, "method": "RoBERTa deep learning"}
+```
+
+The URL run took 6.7 seconds, including the download of the page and the search for coverage. The first run after install took about 2 minutes because the model had to be downloaded (about 500 MB).
+
+The model reports 100% on clear-cut text. That is the model score, not a tested accuracy. Read [Limitations](#limitations).
 
 ## Quick start
 
@@ -185,7 +222,7 @@ docker build -t fake-news-detector .
 docker run --rm -p 8000:8000 -e FND_DEBUG=false fake-news-detector
 ```
 
-The image runs one Gunicorn worker, because the model lives in memory once per process. The container has a health check on `/health`.
+`gunicorn` is part of `requirements.txt`, so the image starts without extra steps. The container runs one Gunicorn worker, because the model lives in memory once per process. It has a health check on `/health`.
 
 ## Project layout
 
@@ -203,6 +240,7 @@ fnd/
   app.py                Flask app factory and routes
 templates/              index, result and error pages
 static/                 shared CSS and JavaScript
+docs/                   screenshots used by this README
 tests/                  pytest suite, no network and no torch needed
 ```
 

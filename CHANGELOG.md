@@ -16,6 +16,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Added
 
+- `gunicorn` in `requirements.txt`, so the Docker image can start the command it declares.
+- Screenshots of the start and result pages, and a verified-run section in the README.
 - SSRF protection: only `http` and `https`, no embedded credentials, and no private, loopback or link-local addresses.
 - Multi-stage pipeline with a visible trail of which stage answered and why.
 - Evidence list on the result page with links to the pages that were used.
