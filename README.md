@@ -284,6 +284,14 @@ Ideas that would help most, roughly in order:
 
 Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first. For a security problem, follow [SECURITY.md](SECURITY.md) and do not open a public issue.
 
+## Sponsor this project
+
+Fake News Detection System is free and open source under the MIT License, with no paid tier or locked features.
+
+If this tool saves your team time or you want to support open misinformation research, evaluation datasets, and multilingual support, 
+you can sponsor development via the **Sponsor** button at the top of this repository. 
+Organizations that need a formal invoice or fiscal-host receipt can open an issue to coordinate sponsorship.
+
 ## License
 
 MIT, see [LICENSE](LICENSE).
