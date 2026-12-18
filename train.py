@@ -60,7 +60,7 @@ def train(frame, output_dir: Path, test_size: float, seed: int) -> dict:
     x_train_vector = vectorizer.fit_transform(x_train)
     x_test_vector = vectorizer.transform(x_test)
 
-    model = LogisticRegression(max_iter=1_000, C=1.0, n_jobs=-1)
+    model = LogisticRegression(max_iter=1_000, C=1.0)
     model.fit(x_train_vector, y_train)
 
     predictions = model.predict(x_test_vector)
