@@ -2,14 +2,16 @@
 
 Check a news article for signs of misinformation and AI-written text, with or without an internet connection.
 
-[![Live demo](https://img.shields.io/badge/live%20demo-Hugging%20Face%20Spaces-ffb000?logo=huggingface)](https://huggingface.co/spaces/rdxhemadri/fake-news-detector)
+[![Try it on GitHub Pages](https://img.shields.io/badge/try%20it-GitHub%20Pages-222?logo=githubpages)](https://rdxhemadri.github.io/Fake-News-Detection-System/)
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/rdxhemadri/Fake-News-Detection-System/blob/main/docs/demo.ipynb)
+[![Docker image](https://img.shields.io/badge/ghcr.io-fake--news--detection--system-2496ED?logo=docker&logoColor=white)](https://github.com/rdxhemadri/Fake-News-Detection-System/pkgs/container/fake-news-detection-system)
 [![CI](https://github.com/rdxhemadri/Fake-News-Detection-System/actions/workflows/ci.yml/badge.svg)](https://github.com/rdxhemadri/Fake-News-Detection-System/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
 
 ![Demo: paste a news URL and watch the evidence trail fill in](docs/demo.gif)
 
-*Short demo (19 s, recorded from a real run): paste a news URL, watch the evidence and trail fill in, open an evidence link, then paste AI-style text to see the separate AI-text check. Try it in the browser with no install: [live demo on Hugging Face Spaces](https://huggingface.co/spaces/rdxhemadri/fake-news-detector).*
+*Short demo (19 s, recorded from a real run): paste a news URL, watch the evidence and trail fill in, open an evidence link, then paste AI-style text to see the separate AI-text check. Try the [browser demo on GitHub Pages](https://rdxhemadri.github.io/Fake-News-Detection-System/), open the [full pipeline in Colab](https://colab.research.google.com/github/rdxhemadri/Fake-News-Detection-System/blob/main/docs/demo.ipynb), or run the [Docker image](https://github.com/rdxhemadri/Fake-News-Detection-System/pkgs/container/fake-news-detection-system).*
 
 Paste a link or some text. The app first looks for real coverage of the same story on trusted outlets and fact-checking sites. If that gives no answer, a RoBERTa language model reads the wording itself. If that is unavailable, a small TF-IDF model gives a last answer. A separate check also estimates whether the text was written by AI. Every verdict shows which step decided, how sure it is, and the pages that were used as evidence.
 
@@ -31,7 +33,7 @@ Both screenshots come from a real run of this code: a BBC News article was scrap
 - [A verified run](#a-verified-run)
 - [Benchmark](#benchmark)
 - [Quick start](#quick-start)
-- [Deploy the free demo](#deploy-the-free-demo)
+- [Try the demo](#try-the-demo)
 - [Run offline](#run-offline)
 - [Configuration](#configuration)
 - [HTTP API](#http-api)
@@ -168,10 +170,12 @@ python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 
 pip install -r requirements-ml.txt  # add the language model
-python app.py
+python app.py                      # or: make run
 ```
 
 Open <http://127.0.0.1:5000>.
+
+The Makefile has `make run`, `make test`, `make lint` and `make docker`. No token or cloud account is needed.
 
 The RoBERTa model (about 500 MB) downloads on the first analysis and is cached after that. To load it at start-up instead, call it once after launch, or pre-download it:
 
@@ -181,16 +185,31 @@ python -c "from transformers import pipeline; pipeline('text-classification', mo
 
 If you only want the light install (no PyTorch), use `pip install -r requirements.txt`. The app starts, the AI-text check uses its offline heuristic, and the Real/Fake language stages report `off` in the health check.
 
-## Deploy the free demo
+## Try the demo
 
-The one-click demo runs on a free Hugging Face Spaces CPU container. The files are in [`deploy/huggingface-space/`](deploy/huggingface-space/) and the upload script is [`scripts/deploy_space.py`](scripts/deploy_space.py).
+Three ways to use the project without paying for hosting:
+
+### 1. GitHub Pages (zero backend)
+
+Open <https://rdxhemadri.github.io/Fake-News-Detection-System/>. The page runs the offline stylometric AI-text heuristic in your browser. Your text stays in the browser. It cannot scrape URLs or run RoBERTa.
+
+The page is served from [`docs/index.html`](docs/index.html) and [`docs/demo.js`](docs/demo.js) on the `main` branch. On a fork, enable it in **Settings -> Pages -> Build and deployment -> Source: Deploy from a branch -> Branch: `main`, folder `/docs`**. The helper `python scripts/set_github_about.py` sets the About homepage to this URL and also tries to enable Pages.
+
+### 2. Google Colab (full pipeline, free CPU)
+
+[Open the notebook in Colab](https://colab.research.google.com/github/rdxhemadri/Fake-News-Detection-System/blob/main/docs/demo.ipynb). It clones this repo, installs `requirements-ml.txt` and runs `fnd.detector` on pasted text or a public URL. The first run downloads both models (about 1 GB in total) and can take a few minutes. Later checks take a few seconds.
+
+### 3. Docker image from GHCR (full pipeline, any machine with Docker)
+
+The workflow [`.github/workflows/docker-publish.yml`](.github/workflows/docker-publish.yml) builds `Dockerfile` and pushes the image to `ghcr.io/rdxhemadri/fake-news-detection-system:latest` on each push to `main` and on `v*` tags.
 
 ```bash
-pip install -U huggingface_hub
-python scripts/deploy_space.py
+docker run --rm -p 5000:5000 ghcr.io/rdxhemadri/fake-news-detection-system:latest
 ```
 
-The script asks for a Hugging Face token with write access (hidden input). You can also set `HF_TOKEN`. The Space builds a Docker image, installs the CPU model, pre-downloads the NLTK data and both models, and serves on port 7860. Details and troubleshooting: [docs/DEPLOY_DEMO.md](docs/DEPLOY_DEMO.md).
+Open <http://127.0.0.1:5000>. The first request downloads the model and caches it inside the container. To keep the cache between runs, add `-v fnd-hf-cache:/home/app/.cache/huggingface`.
+
+After the first workflow run, open the package page and set its visibility to **Public** if GitHub created it as private. For a private package, run `docker login ghcr.io` first.
 
 ## Run offline
 
@@ -303,12 +322,20 @@ Training and inference use the same `legacy_preprocess` function, so the results
 
 ## Docker
 
+Pull the published image (built by [`.github/workflows/docker-publish.yml`](.github/workflows/docker-publish.yml)):
+
 ```bash
-docker build -t fake-news-detector .
-docker run --rm -p 8000:8000 -e FND_DEBUG=false fake-news-detector
+docker run --rm -p 5000:5000 ghcr.io/rdxhemadri/fake-news-detection-system:latest
 ```
 
-`gunicorn` is part of `requirements.txt`, so the image starts without extra steps. The container runs one Gunicorn worker, because the model lives in memory once per process. It has a health check on `/health`.
+Or build it locally:
+
+```bash
+docker build -t fake-news-detector .
+docker run --rm -p 5000:5000 -e FND_DEBUG=false fake-news-detector
+```
+
+`gunicorn` is part of `requirements.txt`, so the image starts without extra steps. The container listens on port 5000, runs one Gunicorn worker because the model lives in memory once per process, and has a health check on `/health`. To keep the Hugging Face model cache between containers, add `-v fnd-hf-cache:/home/app/.cache/huggingface`.
 
 ## Project layout
 
@@ -328,9 +355,9 @@ fnd/
 templates/              index, result and error pages
 static/                 shared CSS and JavaScript
 benchmark/              50-item dataset, runner, raw results and REPORT.md
-deploy/                 ready-to-upload Hugging Face Space (Docker)
-scripts/                helper scripts for GitHub metadata and Space deploy
-docs/                   screenshots, demo GIF and deployment notes
+scripts/                helper script for GitHub metadata and demo recording
+docs/                   screenshots, demo GIF, GitHub Pages demo and Colab notebook
+.github/workflows/      CI and GHCR Docker publish workflows
 tests/                  pytest suite, no network and no torch needed
 ```
 

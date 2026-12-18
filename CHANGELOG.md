@@ -9,11 +9,19 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Separate AI-generated text check (`fnd/ai_detect.py`). It returns `AI-generated`, `Human-written` or `Uncertain` with an `ai_probability` score, and it never changes the Real/Fake verdict. It uses `Hello-SimpleAI/chatgpt-detector-roberta` when PyTorch is installed and falls back to a dependency-free stylometric heuristic.
 - Result-page panel and API field (`ai_generated`) for the AI-text check, plus `FND_ENABLE_AI_CHECK`, `FND_ENABLE_AI_TRANSFORMER` and `FND_AI_MODEL` settings.
 - 50-item benchmark (`benchmark/`): 20 real news items, 20 viral hoaxes (including Indian English / WhatsApp-forward style) and 10 satire pieces, with per-stage results and a report of RoBERTa's 100% confident mistakes.
-- Hugging Face Spaces demo files (`deploy/huggingface-space/`) and helper scripts to deploy the Space and set the GitHub About box.
-- README: live demo link, short demo GIF, AI-text section, benchmark summary and deployment notes.
+- GitHub Pages zero-backend demo (`docs/index.html` and `docs/demo.js`) with the offline AI-text heuristic in JavaScript.
+- Google Colab notebook (`docs/demo.ipynb`) for running the full pipeline on free cloud CPU.
+- GitHub Actions workflow (`.github/workflows/docker-publish.yml`) that builds `Dockerfile` and publishes `ghcr.io/rdxhemadri/fake-news-detection-system:latest` on pushes to `main` and `v*` tags.
+- `make run` target, plus a GitHub About helper that sets the homepage, topics and GitHub Pages.
+- README: demo badges, short demo GIF, AI-text section, benchmark summary and demo instructions.
+
+### Removed
+
+- Hugging Face Spaces deploy files (`deploy/huggingface-space/`, `scripts/deploy_space.py`, `docs/DEPLOY_DEMO.md`). Free Docker Spaces are no longer available.
 
 ### Fixed
 
+- The Docker image now listens on port 5000 to match `python app.py` and the documented `docker run` command.
 - `train.py` no longer passes the removed `n_jobs` argument to scikit-learn `LogisticRegression` (it crashed on scikit-learn 1.10).
 
 ## [2.0.0] - 2026-12-14

@@ -1,8 +1,9 @@
-.PHONY: help install install-ml dev test lint format train docker clean
+.PHONY: help install install-ml run dev test lint format train docker clean
 
 help:
 	@echo "install     Install the web app dependencies"
 	@echo "install-ml  Install the language model dependencies"
+	@echo "run         Run the app on 127.0.0.1:5000"
 	@echo "dev         Run the app with reload on 127.0.0.1:5000"
 	@echo "test        Run the test suite"
 	@echo "lint        Check style with ruff"
@@ -16,6 +17,9 @@ install:
 
 install-ml:
 	python -m pip install -r requirements-ml.txt
+
+run:
+	python app.py
 
 dev:
 	FND_DEBUG=true python app.py

@@ -83,7 +83,7 @@ The library is free; convenience can be paid:
 
 ## Order to do it
 
-1. Ship the live demo (Hugging Face Space) and the benchmark report.
+1. Ship the demos (GitHub Pages check, Colab notebook and GHCR Docker image) and the benchmark report.
 2. Add API keys + rate limiting + usage counters to `/api/predict`.
 3. Put a paid hosted API behind a small signup page.
 4. List a "private deployment" package and a sponsor tier.

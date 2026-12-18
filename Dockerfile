@@ -6,7 +6,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     HF_HOME=/home/app/.cache/huggingface \
     FND_HOST=0.0.0.0 \
-    FND_PORT=8000
+    FND_PORT=5000
 
 WORKDIR /app
 
@@ -22,10 +22,10 @@ COPY . .
 RUN useradd --create-home app && chown -R app:app /app
 USER app
 
-EXPOSE 8000
+EXPOSE 5000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-    CMD curl -fsS http://127.0.0.1:8000/health || exit 1
+    CMD curl -fsS http://127.0.0.1:5000/health || exit 1
 
 # One worker: the model lives in memory and each extra worker copies it.
-CMD ["gunicorn", "--workers", "1", "--threads", "4", "--timeout", "120", "--bind", "0.0.0.0:8000", "app:app"]
+CMD ["gunicorn", "--workers", "1", "--threads", "4", "--timeout", "120", "--bind", "0.0.0.0:5000", "app:app"]

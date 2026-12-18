@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Set the GitHub repository description, homepage and topics.
+"""Set the GitHub repository description, homepage, topics and Pages demo.
 
 Usage::
 
@@ -10,8 +10,9 @@ scope. The token input is hidden, like a password. You can also set
 ``GITHUB_USERNAME`` and ``GITHUB_TOKEN`` in the environment to skip the
 prompts.
 
-Optional: ``GITHUB_REPO`` (default: ``<username>/Fake-News-Detection-System``)
-and ``DEMO_URL``.
+Optional: ``GITHUB_REPO`` (default: ``<username>/Fake-News-Detection-System``),
+``DEMO_URL`` (default: the GitHub Pages URL) and ``ENABLE_PAGES`` (default:
+``true``).
 """
 
 from __future__ import annotations
@@ -24,9 +25,9 @@ import urllib.error
 import urllib.request
 
 DESCRIPTION = (
-    "3-stage fake news detector: live fact-checker lookup, RoBERTa and an "
-    "offline TF-IDF fallback, plus a separate AI-generated text check, with an "
-    "evidence trail"
+    "3-stage fake news detector: live fact-checker lookup, RoBERTa, TF-IDF "
+    "fallback and a separate AI-text check. Browser demo, Colab notebook and "
+    "Docker image included."
 )
 TOPICS = [
     "fact-checking",
@@ -38,7 +39,12 @@ TOPICS = [
     "osint",
     "ai-detection",
     "huggingface",
+    "docker",
+    "github-pages",
+    "jupyter-notebook",
+    "google-colab",
 ]
+PAGES_URL = "https://rdxhemadri.github.io/Fake-News-Detection-System/"
 
 
 def _prompt(label: str, default: str = "") -> str:
@@ -63,6 +69,57 @@ def _credentials(repo: str) -> tuple[str, str]:
     return username, token
 
 
+def _api_request(
+    url: str,
+    token: str,
+    *,
+    method: str = "GET",
+    payload: dict | None = None,
+) -> dict:
+    data = json.dumps(payload).encode("utf-8") if payload is not None else None
+    request = urllib.request.Request(
+        url,
+        data=data,
+        method=method,
+        headers={
+            "Authorization": f"token {token}",
+            "Accept": "application/vnd.github+json",
+            "Content-Type": "application/json",
+            "User-Agent": "fnd-metadata-script",
+        },
+    )
+    with urllib.request.urlopen(request, timeout=30) as response:
+        body = response.read().decode("utf-8")
+        return json.loads(body) if body else {}
+
+
+def _enable_pages(repo: str, token: str) -> None:
+    """Enable GitHub Pages from the ``docs/`` folder on ``main``."""
+    url = f"https://api.github.com/repos/{repo}/pages"
+    payload = {"source": {"branch": "main", "path": "/docs"}}
+    try:
+        data = _api_request(url, token, method="POST", payload=payload)
+    except urllib.error.HTTPError as exc:
+        if exc.code == 409:
+            print("  pages:       already enabled (or checked)")
+            return
+        body = exc.read().decode("utf-8", errors="replace")
+        print(
+            f"  pages:       could not enable automatically ({exc.code}: {body})",
+            file=sys.stderr,
+        )
+        print(
+            "               In GitHub: Settings -> Pages -> Deploy from a branch "
+            "-> main / docs",
+            file=sys.stderr,
+        )
+        return
+    except Exception as exc:  # noqa: BLE001 - keep the metadata update useful
+        print(f"  pages:       could not enable automatically ({exc})", file=sys.stderr)
+        return
+    print(f"  pages:       enabled at {data.get('html_url', PAGES_URL)}")
+
+
 def main() -> int:
     repo = os.environ.get("GITHUB_REPO", "").strip()
     username, token = _credentials(repo)
@@ -72,33 +129,22 @@ def main() -> int:
     if not repo:
         repo = f"{username or 'rdxhemadri'}/Fake-News-Detection-System"
 
-    demo_url = os.environ.get(
-        "DEMO_URL", "https://huggingface.co/spaces/rdxhemadri/fake-news-detector"
-    )
-    payload = json.dumps(
-        {
-            "description": DESCRIPTION,
-            "homepage": demo_url,
-            "topics": TOPICS,
-            "has_issues": True,
-            "has_wiki": False,
-        }
-    ).encode("utf-8")
+    demo_url = os.environ.get("DEMO_URL", PAGES_URL)
+    payload = {
+        "description": DESCRIPTION,
+        "homepage": demo_url,
+        "topics": TOPICS,
+        "has_issues": True,
+        "has_wiki": False,
+    }
 
-    request = urllib.request.Request(
-        f"https://api.github.com/repos/{repo}",
-        data=payload,
-        method="PATCH",
-        headers={
-            "Authorization": f"token {token}",
-            "Accept": "application/vnd.github+json",
-            "Content-Type": "application/json",
-            "User-Agent": "fnd-metadata-script",
-        },
-    )
     try:
-        with urllib.request.urlopen(request, timeout=30) as response:
-            data = json.load(response)
+        data = _api_request(
+            f"https://api.github.com/repos/{repo}",
+            token,
+            method="PATCH",
+            payload=payload,
+        )
     except urllib.error.HTTPError as exc:
         body = exc.read().decode("utf-8", errors="replace")
         print(f"GitHub API error {exc.code}: {body}", file=sys.stderr)
@@ -111,6 +157,11 @@ def main() -> int:
     print(f"  description: {data.get('description')}")
     print(f"  homepage:    {data.get('homepage')}")
     print(f"  topics:      {', '.join(data.get('topics', []))}")
+
+    enable_pages = os.environ.get("ENABLE_PAGES", "true").strip().lower()
+    if enable_pages not in {"0", "false", "no", "off"}:
+        _enable_pages(repo, token)
+
     return 0
 
 

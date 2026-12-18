@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fake News Detection System | Browser AI-text check</title>
+    <meta name="description" content="Try the offline AI-text style check from Fake News Detection System in your browser. No install and no server.">
+    <style>
+        :root {
+            --purple: #a855f7;
+            --pink: #ec4899;
+            --gradient: linear-gradient(135deg, #a855f7 0%, #ec4899 100%);
+            --bg: #fafafa;
+            --card: #ffffff;
+            --text: #0f172a;
+            --muted: #64748b;
+            --border: #e2e8f0;
+            --success: #15803d;
+            --warning: #b45309;
+            --danger: #b91c1c;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.55;
+        }
+
+        a {
+            color: #7c3aed;
+        }
+
+        header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            flex-wrap: wrap;
+            padding: 20px 6%;
+            background: rgba(255, 255, 255, 0.9);
+            border-bottom: 1px solid var(--border);
+        }
+
+        .brand {
+            font-weight: 800;
+            font-size: 1.15rem;
+            text-decoration: none;
+            color: var(--text);
+        }
+
+        .links {
+            display: flex;
+            gap: 18px;
+            flex-wrap: wrap;
+            font-size: 0.9rem;
+            font-weight: 600;
+        }
+
+        main {
+            max-width: 860px;
+            margin: 0 auto;
+            padding: 48px 20px 70px;
+        }
+
+        .hero {
+            text-align: center;
+            margin-bottom: 34px;
+        }
+
+        .pill {
+            display: inline-block;
+            padding: 6px 14px;
+            border-radius: 100px;
+            background: #fdf2f8;
+            border: 1px solid #fbcfe8;
+            color: #be185d;
+            font-size: 0.8rem;
+            font-weight: 700;
+        }
+
+        h1 {
+            font-size: clamp(2rem, 5vw, 3.1rem);
+            line-height: 1.1;
+            letter-spacing: -1.5px;
+            margin: 18px 0 14px;
+        }
+
+        h1 span {
+            background: var(--gradient);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .hero p {
+            max-width: 660px;
+            margin: 0 auto;
+            color: var(--muted);
+        }
+
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 24px;
+            box-shadow: 0 22px 50px rgba(15, 23, 42, 0.06);
+            padding: clamp(22px, 4vw, 34px);
+        }
+
+        label {
+            display: block;
+            font-weight: 700;
+            margin-bottom: 8px;
+        }
+
+        textarea {
+            width: 100%;
+            min-height: 190px;
+            resize: vertical;
+            padding: 14px;
+            border: 2px solid var(--border);
+            border-radius: 14px;
+            background: #f8fafc;
+            color: var(--text);
+            font: inherit;
+        }
+
+        textarea:focus {
+            outline: none;
+            border-color: #d8b4fe;
+            background: #fff;
+        }
+
+        .actions {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-top: 16px;
+        }
+
+        button {
+            font: inherit;
+            font-weight: 700;
+            border-radius: 12px;
+            padding: 12px 18px;
+            cursor: pointer;
+            border: 1px solid var(--border);
+            background: #fff;
+            color: var(--text);
+        }
+
+        button.primary {
+            border: none;
+            color: #fff;
+            background: var(--gradient);
+        }
+
+        .result {
+            margin-top: 24px;
+            padding: 20px;
+            border-radius: 18px;
+            background: #f8fafc;
+            border: 1px solid var(--border);
+        }
+
+        .result-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 10px;
+        }
+
+        .ai-tag {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 100px;
+            font-size: 0.76rem;
+            font-weight: 800;
+            text-transform: uppercase;
+        }
+
+        .ai-tag.ai-generated {
+            background: #e0e7ff;
+            color: #3730a3;
+        }
+
+        .ai-tag.human-written {
+            background: #dcfce7;
+            color: var(--success);
+        }
+
+        .ai-tag.uncertain {
+            background: #f1f5f9;
+            color: #475569;
+        }
+
+        .probability {
+            font-size: 1.5rem;
+            font-weight: 800;
+            color: var(--purple);
+        }
+
+        .muted {
+            color: var(--muted);
+        }
+
+        .signals {
+            margin: 12px 0 0 20px;
+            color: var(--muted);
+            font-size: 0.92rem;
+        }
+
+        .notice {
+            margin-top: 22px;
+            padding: 14px 16px;
+            border-radius: 14px;
+            background: #fffbeb;
+            border: 1px solid #fde68a;
+            color: #92400e;
+            font-size: 0.88rem;
+        }
+
+        .full-demo {
+            margin-top: 28px;
+        }
+
+        .full-demo h2 {
+            font-size: 1.25rem;
+            margin-bottom: 8px;
+        }
+
+        .full-demo p {
+            color: var(--muted);
+            margin-top: 0;
+        }
+
+        pre {
+            overflow-x: auto;
+            margin: 12px 0;
+            padding: 14px;
+            border-radius: 12px;
+            background: #0f172a;
+            color: #e2e8f0;
+            font-size: 0.84rem;
+        }
+
+        footer {
+            padding: 0 20px 40px;
+            text-align: center;
+            color: var(--muted);
+            font-size: 0.82rem;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <a class="brand" href="https://github.com/rdxhemadri/Fake-News-Detection-System">Fake News Detection System</a>
+        <nav class="links" aria-label="Useful links">
+            <a href="https://github.com/rdxhemadri/Fake-News-Detection-System">GitHub repository</a>
+            <a href="https://colab.research.google.com/github/rdxhemadri/Fake-News-Detection-System/blob/main/docs/demo.ipynb">Open in Colab</a>
+        </nav>
+    </header>
+
+    <main>
+        <section class="hero">
+            <span class="pill">No install · No server · Text stays in your browser</span>
+            <h1>Try the <span>AI-text style check</span></h1>
+            <p>
+                Paste a paragraph below to see the offline stylometric heuristic run in JavaScript.
+                The full project also checks Real/Fake, scrapes public URLs and uses RoBERTa.
+            </p>
+        </section>
+
+        <section class="card" aria-labelledby="form-title">
+            <form id="ai-form">
+                <label id="form-title" for="article-text">Text to check</label>
+                <textarea id="article-text" name="article-text" placeholder="Paste at least a few sentences here..."></textarea>
+                <div class="actions">
+                    <button type="submit" class="primary">Check AI-text style</button>
+                    <button type="button" id="sample-button">Use sample text</button>
+                </div>
+            </form>
+
+            <div id="result" class="result" hidden aria-live="polite">
+                <div class="result-top">
+                    <span id="result-label" class="ai-tag">Uncertain</span>
+                    <span class="probability"><span id="result-probability">0.0%</span> AI likelihood</span>
+                </div>
+                <p id="result-reason" class="muted"></p>
+                <ul id="result-signals" class="signals"></ul>
+            </div>
+
+            <div class="notice">
+                <strong>This is a weak signal, not proof.</strong>
+                AI-text detectors make mistakes on short text, edited text and text written by
+                non-native English speakers. The heuristic uses style clues only. It never decides
+                whether a story is real or fake.
+            </div>
+        </section>
+
+        <section class="full-demo">
+            <h2>Need the full 3-stage pipeline?</h2>
+            <p>
+                The browser page cannot scrape URLs, search trusted outlets or run RoBERTa.
+                Use the Colab notebook or the published Docker image for that.
+            </p>
+            <p>
+                <a href="https://colab.research.google.com/github/rdxhemadri/Fake-News-Detection-System/blob/main/docs/demo.ipynb">Open the full demo in Google Colab</a>
+            </p>
+            <pre><code>docker run --rm -p 5000:5000 ghcr.io/rdxhemadri/fake-news-detection-system:latest</code></pre>
+            <p class="muted">
+                Then open <a href="http://127.0.0.1:5000">http://127.0.0.1:5000</a>.
+                The image runs live web checks, URL scraping with the SSRF guard, RoBERTa,
+                the TF-IDF fallback and the separate AI-text check.
+            </p>
+        </section>
+    </main>
+
+    <footer>
+        <p>
+            Source: <a href="https://github.com/rdxhemadri/Fake-News-Detection-System">github.com/rdxhemadri/Fake-News-Detection-System</a>.
+            MIT License.
+        </p>
+    </footer>
+
+    <script src="demo.js"></script>
+</body>
+</html>

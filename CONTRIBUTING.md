@@ -8,7 +8,9 @@ Thanks for helping. This guide keeps changes easy to review.
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements-dev.txt
-pytest
+make run    # or: python app.py
+make test
+make lint
 ```
 
 You do not need PyTorch to work on the web layer, the pipeline or the tests: they use test doubles. Install `requirements-ml.txt` only when you change the model code.
