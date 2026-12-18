@@ -2,6 +2,20 @@
 
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [semantic versioning](https://semver.org/).
 
+## [2.1.0] - 2026-12-18
+
+### Added
+
+- Separate AI-generated text check (`fnd/ai_detect.py`). It returns `AI-generated`, `Human-written` or `Uncertain` with an `ai_probability` score, and it never changes the Real/Fake verdict. It uses `Hello-SimpleAI/chatgpt-detector-roberta` when PyTorch is installed and falls back to a dependency-free stylometric heuristic.
+- Result-page panel and API field (`ai_generated`) for the AI-text check, plus `FND_ENABLE_AI_CHECK`, `FND_ENABLE_AI_TRANSFORMER` and `FND_AI_MODEL` settings.
+- 50-item benchmark (`benchmark/`): 20 real news items, 20 viral hoaxes (including Indian English / WhatsApp-forward style) and 10 satire pieces, with per-stage results and a report of RoBERTa's 100% confident mistakes.
+- Hugging Face Spaces demo files (`deploy/huggingface-space/`) and helper scripts to deploy the Space and set the GitHub About box.
+- README: live demo link, short demo GIF, AI-text section, benchmark summary and deployment notes.
+
+### Fixed
+
+- `train.py` no longer passes the removed `n_jobs` argument to scikit-learn `LogisticRegression` (it crashed on scikit-learn 1.10).
+
 ## [2.0.0] - 2026-12-14
 
 ### Fixed

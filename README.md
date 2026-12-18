@@ -1,12 +1,17 @@
 # Fake News Detection System
 
-Check a news article for signs of misinformation, with or without an internet connection.
+Check a news article for signs of misinformation and AI-written text, with or without an internet connection.
 
-Paste a link or some text. The app first looks for real coverage of the same story on trusted outlets and fact-checking sites. If that gives no answer, a RoBERTa language model reads the wording itself. If that is unavailable, a small TF-IDF model gives a last answer. Every verdict shows which step decided, how sure it is, and the pages that were used as evidence.
-
+[![Live demo](https://img.shields.io/badge/live%20demo-Hugging%20Face%20Spaces-ffb000?logo=huggingface)](https://huggingface.co/spaces/rdxhemadri/fake-news-detector)
 [![CI](https://github.com/rdxhemadri/Fake-News-Detection-System/actions/workflows/ci.yml/badge.svg)](https://github.com/rdxhemadri/Fake-News-Detection-System/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
+
+![Demo: paste a news URL and watch the evidence trail fill in](docs/demo.gif)
+
+*Short demo (19 s, recorded from a real run): paste a news URL, watch the evidence and trail fill in, open an evidence link, then paste AI-style text to see the separate AI-text check. Try it in the browser with no install: [live demo on Hugging Face Spaces](https://huggingface.co/spaces/rdxhemadri/fake-news-detector).*
+
+Paste a link or some text. The app first looks for real coverage of the same story on trusted outlets and fact-checking sites. If that gives no answer, a RoBERTa language model reads the wording itself. If that is unavailable, a small TF-IDF model gives a last answer. A separate check also estimates whether the text was written by AI. Every verdict shows which step decided, how sure it is, and the pages that were used as evidence.
 
 ---
 
@@ -22,8 +27,11 @@ Both screenshots come from a real run of this code: a BBC News article was scrap
 
 - [Why this project](#why-this-project)
 - [How it works](#how-it-works)
+- [AI-generated text check](#ai-generated-text-check)
 - [A verified run](#a-verified-run)
+- [Benchmark](#benchmark)
 - [Quick start](#quick-start)
+- [Deploy the free demo](#deploy-the-free-demo)
 - [Run offline](#run-offline)
 - [Configuration](#configuration)
 - [HTTP API](#http-api)
@@ -33,6 +41,7 @@ Both screenshots come from a real run of this code: a BBC News article was scrap
 - [Tests](#tests)
 - [Limitations](#limitations)
 - [Roadmap](#roadmap)
+- [Sponsor this project](#sponsor-this-project)
 - [Contributing](#contributing)
 - [License](#license)
 
@@ -45,8 +54,9 @@ Most "fake news detector" demos have one model and one number. They do not say w
 | 1. Live web check | Searches fact-checkers and trusted outlets for the same story | Yes |
 | 2. RoBERTa model | Classifies the text with `hamzab/roberta-fake-news-classification` | Only for the first download |
 | 3. TF-IDF fallback | A small scikit-learn model trained on your own CSV | No |
+| Separate AI-text check | Estimates whether the text was written by AI (`AI-generated`, `Human-written` or `Uncertain`) | Only for the first download (model); heuristic works offline |
 
-The result page shows the evidence links and a short trail of the stages that ran. Confidence is reported as the model score, not as a made-up precision value.
+The result page shows the evidence links and a short trail of the stages that ran. Confidence is reported as the model score, not as a made-up precision value. The AI-text check is a separate label and never changes the Real/Fake verdict.
 
 ## How it works
 
@@ -56,11 +66,12 @@ Browser
   v
 fnd.app  ->  fnd.scraper        validate URL (SSRF guard), extract article text
          ->  fnd.detector
+                |-- fnd.ai_detect      AI-text check (separate field, never changes label)
                 |-- 1. fnd.web_check    evidence from the web  ->  verdict
                 |-- 2. fnd.transformer  RoBERTa               ->  verdict
                 |-- 3. fnd.legacy       TF-IDF fallback       ->  verdict
                 v
-        verdict: label, confidence, reason, method, evidence, trail
+        verdict: label, confidence, reason, method, evidence, trail, ai_generated
 ```
 
 Rules that keep the output honest:
@@ -69,6 +80,31 @@ Rules that keep the output honest:
 - A stage that fails is logged and skipped. It never stops the request.
 - With no internet the app still works: the web stage is skipped and the model answers.
 - The text is cut on a sentence boundary before it goes to the model, not in the middle of a word.
+
+## AI-generated text check
+
+Returns a **separate** result so AI writing is never mixed into `Real` / `Fake`:
+
+| Label | Meaning |
+| --- | --- |
+| `AI-generated` | The text has strong AI-style signals (AI likelihood >= 70%) |
+| `Human-written` | The text has strong human-style signals (AI likelihood <= 35%) |
+| `Uncertain` | Mixed or weak signals, or the text is too short |
+
+Two backends are used, in order:
+
+1. **Classifier** (`Hello-SimpleAI/chatgpt-detector-roberta`, about 500 MB) through Hugging Face `transformers` when PyTorch is installed.
+2. **Stylometric heuristic** (no download, no internet) as the fallback. It measures sentence-length uniformity, formulaic phrases, contractions, informal punctuation and structure.
+
+The result carries `label`, `ai_probability` (0–100), `method`, `reason` and `signals`. It is shown on the result page in its own panel and in the API as `ai_generated`. It never changes the Real/Fake verdict.
+
+```bash
+FND_ENABLE_AI_CHECK=false        # turn the whole AI-text check off
+FND_ENABLE_AI_TRANSFORMER=false  # use only the offline heuristic
+FND_AI_MODEL=Hello-SimpleAI/chatgpt-detector-roberta
+```
+
+**Be careful with this output.** AI-text detectors have false positives, especially on edited text, short text and text written by non-native English speakers. The heuristic is only a weak style signal. Treat it as a hint, not proof. See [Limitations](#limitations).
 
 ## A verified run
 
@@ -98,6 +134,28 @@ The URL run took 6.7 seconds, including the download of the page and the search 
 
 The model reports 100% on clear-cut text. That is the model score, not a tested accuracy. Read [Limitations](#limitations).
 
+## Benchmark
+
+We ran 50 items through every stage and the full pipeline: 20 real news items (live RSS titles and summaries from BBC, NPR, The Guardian, Al Jazeera, The Hindu and NDTV, collected 2026-12-18), 20 viral hoaxes (including Indian English and WhatsApp-forward style) and 10 satire pieces. Every result is published, including the misses.
+
+| Stage | Real hits / 20 | Hoax hits / 20 | Satire not flagged Fake / 10 | Total / 50 |
+| --- | ---: | ---: | ---: | ---: |
+| 1. Live web check | 10/20 | 0/20 | 2/10 | 12/50 |
+| 2. RoBERTa | 17/20 | 10/20 | 10/10 | 37/50 |
+| 3. TF-IDF fallback | 7/20 | 0/20 | 8/10 | 15/50 |
+| Full pipeline | 20/20 | 6/20 | 10/10 | 36/50 |
+
+Scoring: a real item is a hit when the stage says `Real`, a hoax is a hit when it says `Fake`, and a satire piece is a hit when it is **not** flagged `Fake` (it is not a factual claim). No answer counts as a miss for Real and Hoax.
+
+What the table shows:
+
+- **RoBERTa was 100% confident and wrong on 5 hoaxes**: H04 (free TATA laptops), H09 (NASA 26 hours of darkness), H14 (Virat Kohli quits cricket), H16 (Chinese plastic rice) and H18 (Google deleting Gmail). Exact text and full table: [benchmark/REPORT.md](benchmark/REPORT.md).
+- **The web stage explains hoaxes too well.** It scores trusted outlets and fact-checkers by word overlap. When a trusted outlet writes about a false claim, it can look like support. On H01 (fake Jio offer), H06 (5G and COVID-19) and H07 (cow urine and COVID-19), the pipeline stopped at the web stage with `Real`. That is why pipeline hoax hits (6/20) are lower than RoBERTa alone (10/20).
+- **Satire is not detected as satire.** RoBERTa only has `Real` and `Fake`, and it called all 10 satire pieces `Real`. Do not treat `Real` as "true"; read the text and the sources.
+- **The TF-IDF fallback is weak on new data** (7/20 Real, 0/20 Hoax). It was trained on only 6,000 rows of a public dataset and exists only as a last resort.
+
+Run it yourself: `python benchmark/run_benchmark.py` (see [benchmark/README.md](benchmark/README.md)).
+
 ## Quick start
 
 You need Python 3.10 or newer. Python 3.10 - 3.12 is best, because PyTorch wheels for newer versions arrive later.
@@ -121,7 +179,19 @@ The RoBERTa model (about 500 MB) downloads on the first analysis and is cached a
 python -c "from transformers import pipeline; pipeline('text-classification', model='hamzab/roberta-fake-news-classification')"
 ```
 
-If you only want the light install (no PyTorch), use `pip install -r requirements.txt`. The app starts, and the language stages report `off` in the health check.
+If you only want the light install (no PyTorch), use `pip install -r requirements.txt`. The app starts, the AI-text check uses its offline heuristic, and the Real/Fake language stages report `off` in the health check.
+
+## Deploy the free demo
+
+The one-click demo runs on a free Hugging Face Spaces CPU container. The files are in [`deploy/huggingface-space/`](deploy/huggingface-space/) and the upload script is [`scripts/deploy_space.py`](scripts/deploy_space.py).
+
+```bash
+pip install -U huggingface_hub
+export HF_TOKEN=hf_xxxxxxxxxxxxxxxxx    # Hugging Face token with write access
+python scripts/deploy_space.py
+```
+
+The Space builds a Docker image, installs the CPU model, pre-downloads both models and serves on port 7860. Details and troubleshooting: [docs/DEPLOY_DEMO.md](docs/DEPLOY_DEMO.md).
 
 ## Run offline
 
@@ -147,6 +217,9 @@ Every setting is an environment variable with a safe default. Copy `.env.example
 | `FND_ENABLE_TRANSFORMER` | `true` | Turn the language model on or off |
 | `FND_ENABLE_LEGACY` | `true` | Turn the TF-IDF fallback on or off |
 | `FND_ENABLE_WEB_CHECK` | `true` | Turn the live web check on or off |
+| `FND_ENABLE_AI_CHECK` | `true` | Turn the separate AI-text check on or off |
+| `FND_ENABLE_AI_TRANSFORMER` | `true` | Use the AI-text classifier; `false` uses only the offline heuristic |
+| `FND_AI_MODEL` | `Hello-SimpleAI/chatgpt-detector-roberta` | Hugging Face AI-text model id |
 | `FND_OFFLINE` | `false` | Force offline mode |
 | `FND_MAX_CONTENT_CHARS` | `20000` | Text kept from a long article |
 | `FND_MAX_MODEL_CHARS` | `1500` | Text sent to the model |
@@ -173,17 +246,31 @@ curl -s http://127.0.0.1:5000/api/predict \
 ```json
 {
   "label": "Real",
-  "confidence": 96.4,
+  "confidence": 96.8,
   "reason": "The language model found wording and structure that are typical of factual reporting.",
   "method": "RoBERTa deep learning",
   "evidence": [],
   "trail": [
-    {"stage": "web", "status": "miss", "detail": "no matching coverage found"},
-    {"stage": "transformer", "status": "hit", "detail": "Real at 96.4%"}
+    {"stage": "ai", "status": "info", "detail": "AI-generated (AI likelihood 95.7%, AI text classifier (...))"},
+    {"stage": "web", "status": "skipped", "detail": "live check disabled"},
+    {"stage": "transformer", "status": "hit", "detail": "Real at 96.8%"}
   ],
-  "truncated": false
+  "truncated": false,
+  "ai_generated": {
+    "label": "AI-generated",
+    "ai_probability": 95.7,
+    "method": "AI text classifier (Hello-SimpleAI/chatgpt-detector-roberta)",
+    "reason": "The AI-text classifier judged the wording as likely AI-generated.",
+    "signals": [
+      "formulaic phrases: furthermore, moreover, in conclusion, it is important to note",
+      "very even sentence lengths (variation 0.33)",
+      "no contractions at all"
+    ]
+  }
 }
 ```
+
+This sample comes from a real offline run (`FND_OFFLINE=true`, `FND_ENABLE_WEB_CHECK=false`) on an AI-style paragraph. The main verdict (`Real`) and the separate AI-text result (`AI-generated`) come from independent models.
 
 Send `{"url": "https://..."}` instead of `text` to analyse a page.
 
@@ -194,13 +281,13 @@ Status codes: `200` verdict returned, `422` bad input or unreadable URL, `413` b
 ```json
 {
   "status": "ok",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "offline_mode": false,
-  "engines": {"web": "ready", "transformer": "lazy", "legacy": "missing"}
+  "engines": {"web": "ready", "transformer": "lazy", "legacy": "missing", "ai": "lazy"}
 }
 ```
 
-`status` is `degraded` with HTTP 503 when no engine can answer.
+`status` is `degraded` with HTTP 503 when no Real/Fake engine can answer. The auxiliary `ai` check is listed but does not count for readiness.
 
 ## Train the fallback model
 
@@ -236,11 +323,15 @@ fnd/
   web_check.py          trusted sources, fact-checkers, result cache
   transformer.py        RoBERTa stage, loaded on first use
   legacy.py             TF-IDF stage
+  ai_detect.py          separate AI-generated text check (classifier + offline heuristic)
   detector.py           pipeline, verdict object, engine status
   app.py                Flask app factory and routes
 templates/              index, result and error pages
 static/                 shared CSS and JavaScript
-docs/                   screenshots used by this README
+benchmark/              50-item dataset, runner, raw results and REPORT.md
+deploy/                 ready-to-upload Hugging Face Space (Docker)
+scripts/                helper scripts for GitHub metadata and Space deploy
+docs/                   screenshots, demo GIF and deployment notes
 tests/                  pytest suite, no network and no torch needed
 ```
 
@@ -265,6 +356,8 @@ Be honest about what this tool cannot do:
 - **Domain, not truth.** The model was trained on one English dataset (`clmentbisaillon/fake-and-real-news-dataset`). It picks up style, not facts, and its accuracy on that dataset does not carry over to new domains, other languages or satire.
 - **The web check is keyword matching.** A trusted outlet writing about a false claim can look like support for it. Read the evidence links.
 - **Search quality is limited** by the search backend, rate limits and the wording of the first two sentences.
+- **AI-text check is a weak signal.** AI-text classifiers make false-positive and false-negative mistakes. In our own test, the classifier called a neutral, four-sentence news paragraph `AI-generated` with 94.8% likelihood. The offline heuristic is weaker still. A second AI tool can also polish human writing so the style looks generated. Do not use this label as proof of cheating or fraud.
+- **Benchmark is small.** The 50-item [benchmark](benchmark/REPORT.md) is for finding failure modes, not for claiming a general accuracy. Real items come from live RSS feeds on one day, and the TF-IDF fallback used only 6,000 training rows.
 - **Not a verdict.** Treat the output as a hint and a starting point for reading. Nothing here replaces a human fact-checker.
 - **Single process.** The result cache lives in memory, so two worker processes do not share it.
 
@@ -272,11 +365,13 @@ Be honest about what this tool cannot do:
 
 Ideas that would help most, roughly in order:
 
+- [x] Separate AI-generated text check with a classifier and an offline heuristic fallback
+- [x] 50-item public benchmark with a report of misses and confident errors
+- [ ] Grow the AI-text benchmark with real human/AI pairs and Indian-language examples
 - [ ] Add a claim-extraction step so the search uses the main claim, not the opening sentences
 - [ ] Cross-encoder re-ranking of the search results instead of `SequenceMatcher`
 - [ ] More languages (mDeBERTa or XLM-R) and a language detector
 - [ ] Persist the result cache in Redis so several workers can share it
-- [ ] Add a small labelled test set and report precision and recall on it
 - [ ] Rate limit `/api/predict` and add an API key option
 - [ ] Show the strongest tokens that moved the TF-IDF decision, as an explanation
 
