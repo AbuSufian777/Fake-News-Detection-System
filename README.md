@@ -187,11 +187,10 @@ The one-click demo runs on a free Hugging Face Spaces CPU container. The files a
 
 ```bash
 pip install -U huggingface_hub
-export HF_TOKEN=hf_xxxxxxxxxxxxxxxxx    # Hugging Face token with write access
 python scripts/deploy_space.py
 ```
 
-The Space builds a Docker image, installs the CPU model, pre-downloads both models and serves on port 7860. Details and troubleshooting: [docs/DEPLOY_DEMO.md](docs/DEPLOY_DEMO.md).
+The script asks for a Hugging Face token with write access (hidden input). You can also set `HF_TOKEN`. The Space builds a Docker image, installs the CPU model, pre-downloads the NLTK data and both models, and serves on port 7860. Details and troubleshooting: [docs/DEPLOY_DEMO.md](docs/DEPLOY_DEMO.md).
 
 ## Run offline
 

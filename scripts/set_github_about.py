@@ -3,15 +3,20 @@
 
 Usage::
 
-    export GITHUB_TOKEN=ghp_...          # classic token with "repo" scope
-    export DEMO_URL=https://huggingface.co/spaces/rdxhemadri/fake-news-detector
     python scripts/set_github_about.py
 
-Optional: ``GITHUB_REPO`` (default: ``rdxhemadri/Fake-News-Detection-System``).
+The script asks for your GitHub username and a classic token with the "repo"
+scope. The token input is hidden, like a password. You can also set
+``GITHUB_USERNAME`` and ``GITHUB_TOKEN`` in the environment to skip the
+prompts.
+
+Optional: ``GITHUB_REPO`` (default: ``<username>/Fake-News-Detection-System``)
+and ``DEMO_URL``.
 """
 
 from __future__ import annotations
 
+import getpass
 import json
 import os
 import sys
@@ -36,13 +41,37 @@ TOPICS = [
 ]
 
 
-def main() -> int:
-    token = os.environ.get("GITHUB_TOKEN")
-    if not token:
-        print("Set GITHUB_TOKEN to a GitHub classic token with repo scope.", file=sys.stderr)
-        return 1
+def _prompt(label: str, default: str = "") -> str:
+    suffix = f" [{default}]" if default else ""
+    try:
+        value = input(f"{label}{suffix}: ").strip()
+    except EOFError:
+        value = ""
+    return value or default
 
-    repo = os.environ.get("GITHUB_REPO", "rdxhemadri/Fake-News-Detection-System")
+
+def _credentials(repo: str) -> tuple[str, str]:
+    token = os.environ.get("GITHUB_TOKEN", "").strip()
+    username = os.environ.get("GITHUB_USERNAME", "").strip()
+    default_user = repo.split("/", 1)[0] if "/" in repo else "rdxhemadri"
+    if token:
+        return username or default_user, token
+
+    if not username:
+        username = _prompt("GitHub username", default_user)
+    token = getpass.getpass("GitHub token (access token, hidden): ").strip()
+    return username, token
+
+
+def main() -> int:
+    repo = os.environ.get("GITHUB_REPO", "").strip()
+    username, token = _credentials(repo)
+    if not token:
+        print("A GitHub token with repo scope is required.", file=sys.stderr)
+        return 1
+    if not repo:
+        repo = f"{username or 'rdxhemadri'}/Fake-News-Detection-System"
+
     demo_url = os.environ.get(
         "DEMO_URL", "https://huggingface.co/spaces/rdxhemadri/fake-news-detector"
     )
