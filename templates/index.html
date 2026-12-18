@@ -33,7 +33,7 @@
                 {% endif %}
             </p>
             <h1>Check a news story, <span>not a feeling</span></h1>
-            <p>Paste a link or the article text. The app cross-references trusted outlets and fact-checkers, then reads the wording itself with a language model.</p>
+            <p>Paste a link or the article text. The app cross-references trusted outlets and fact-checkers, then reads the wording itself with a language model. A separate check also estimates whether the text was written by AI.</p>
         </div>
 
         <div class="main-card">
@@ -72,6 +72,10 @@
                 <div class="feat-item">
                     <i class="fas fa-globe" aria-hidden="true"></i>
                     {% if engines.web == 'ready' %}Live fact-check on{% else %}Offline mode{% endif %}
+                </div>
+                <div class="feat-item">
+                    <i class="fas fa-robot" aria-hidden="true"></i>
+                    {% if engines.ai in ['ready', 'lazy'] %}AI-text check active{% else %}AI-text check off{% endif %}
                 </div>
                 <div class="feat-item">
                     <i class="fas fa-check-double" aria-hidden="true"></i>

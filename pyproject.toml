@@ -4,13 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "fake-news-detection-system"
-version = "2.0.0"
-description = "Check a news article online and offline with a RoBERTa model and live fact-checking sources."
+version = "2.1.0"
+description = "3-stage fake news detector with live fact-checking, RoBERTa, TF-IDF fallback and a separate AI-text check."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
 authors = [{ name = "rdxhemadri" }]
-keywords = ["fake-news", "nlp", "roberta", "flask", "fact-checking", "misinformation"]
+keywords = ["fake-news", "nlp", "roberta", "flask", "fact-checking", "misinformation", "ai-detection", "osint"]
 classifiers = [
     "Programming Language :: Python :: 3",
     "Framework :: Flask",

@@ -8,12 +8,13 @@ replaced on its own:
 ``web_check``    live cross-referencing against trusted outlets and fact-checkers.
 ``transformer``  the RoBERTa classifier (optional, loaded on first use).
 ``legacy``       the scikit-learn TF-IDF fallback (optional artifacts).
+``ai_detect``    separate AI-generated text check (never changes Real/Fake).
 ``detector``     the pipeline that decides which stage wins.
 ``app``          the Flask application factory.
 """
 
 from __future__ import annotations
 
-__version__ = "2.0.0"
+__version__ = "2.1.0"
 
 __all__ = ["__version__"]

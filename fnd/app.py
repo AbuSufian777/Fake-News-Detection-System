@@ -65,7 +65,12 @@ def create_app(
     @app.get("/health")
     def health():
         engines = _engines()
-        ready = any(value == "ready" for value in engines.values())
+        # The AI-text check is auxiliary. It cannot give a Real/Fake verdict.
+        ready = any(
+            value == "ready"
+            for name, value in engines.items()
+            if name != "ai"
+        )
         return (
             jsonify(
                 {
@@ -147,6 +152,7 @@ def _handle(detector: Detector, settings: Settings, *, json_response: bool):
                     evidence=[],
                     trail=[],
                     truncated=False,
+                    ai=None,
                 ),
                 422,
             )
@@ -168,6 +174,7 @@ def _handle(detector: Detector, settings: Settings, *, json_response: bool):
                 evidence=[],
                 trail=[],
                 truncated=False,
+                ai=None,
             ),
             422,
         )
@@ -186,4 +193,5 @@ def _handle(detector: Detector, settings: Settings, *, json_response: bool):
         evidence=list(verdict.evidence),
         trail=list(verdict.trail),
         truncated=verdict.truncated,
+        ai=verdict.ai_generated,
     )

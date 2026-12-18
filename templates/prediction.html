@@ -33,6 +33,16 @@
                         <div class="panel-title"><i class="fas fa-circle-info" aria-hidden="true"></i> What happened</div>
                         <p class="panel-desc">{{ reason }}</p>
                     </div>
+                    {% if ai %}
+                        <div class="info-panel full ai-panel">
+                            <div class="panel-title"><i class="fas fa-robot" aria-hidden="true"></i> AI-generated text check</div>
+                            <p class="panel-desc">
+                                <span class="ai-tag {% if ai.label == 'AI-generated' %}ai-generated{% elif ai.label == 'Human-written' %}human-written{% else %}uncertain{% endif %}">{{ ai.label }}</span>
+                                AI likelihood: <strong>{{ ai.ai_probability }}%</strong> &middot; {{ ai.method }}
+                            </p>
+                            <p class="panel-desc">{{ ai.reason }}</p>
+                        </div>
+                    {% endif %}
                 </div>
             {% else %}
                 <h1 class="verdict {% if result == 'Fake' %}fake{% else %}real{% endif %}">
@@ -61,6 +71,23 @@
                         <div class="panel-title"><i class="fas fa-microchip" aria-hidden="true"></i> Engine</div>
                         <p class="panel-desc">{{ method }}</p>
                     </div>
+
+                    {% if ai %}
+                        <div class="info-panel full ai-panel">
+                            <div class="panel-title"><i class="fas fa-robot" aria-hidden="true"></i> AI-generated text check</div>
+                            <p class="panel-desc">
+                                <span class="ai-tag {% if ai.label == 'AI-generated' %}ai-generated{% elif ai.label == 'Human-written' %}human-written{% else %}uncertain{% endif %}">{{ ai.label }}</span>
+                                AI likelihood: <strong>{{ ai.ai_probability }}%</strong> &middot; {{ ai.method }}
+                            </p>
+                            <p class="panel-desc">{{ ai.reason }}</p>
+                            {% if ai.signals %}
+                                <ul class="signal-list">
+                                    {% for signal in ai.signals %}<li>{{ signal }}</li>{% endfor %}
+                                </ul>
+                            {% endif %}
+                            <p class="hint">This is a separate signal. It does not change the Real/Fake verdict.</p>
+                        </div>
+                    {% endif %}
 
                     {% if evidence %}
                         <div class="info-panel full">

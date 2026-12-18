@@ -6,6 +6,9 @@ Stage order:
 2. RoBERTa - language-model judgement of the text itself.
 3. Legacy TF-IDF model - last resort when the transformer is unavailable.
 
+A separate AI-generated text check runs on every input. It reports its own
+``ai_generated`` field and never changes the Fake/Real verdict.
+
 Each stage adds a line to ``Verdict.trail`` so the UI can show what actually
 ran instead of hiding the reasoning.
 """
@@ -17,6 +20,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Protocol
 
+from .ai_detect import AIDetector, HeuristicAIDetector
 from .config import Settings
 from .legacy import LegacyClassifier
 from .text_utils import normalize_whitespace
@@ -38,7 +42,7 @@ class TrailStep:
     """One stage attempt, for the "how did we get here" panel."""
 
     stage: str
-    status: str  # "hit" | "miss" | "skipped" | "error"
+    status: str  # "hit" | "miss" | "skipped" | "error" | "info"
     detail: str = ""
 
     def to_dict(self) -> dict[str, str]:
@@ -56,6 +60,7 @@ class Verdict:
     evidence: tuple[dict[str, str], ...] = ()
     trail: tuple[dict[str, str], ...] = ()
     truncated: bool = False
+    ai_generated: dict | None = None
 
     @property
     def is_error(self) -> bool:
@@ -70,6 +75,7 @@ class Verdict:
             "evidence": list(self.evidence),
             "trail": list(self.trail),
             "truncated": self.truncated,
+            "ai_generated": self.ai_generated,
         }
 
 
@@ -83,11 +89,18 @@ class Detector:
         transformer: SupportsPredict | None = None,
         legacy: SupportsPredict | None = None,
         web_checker: Callable[[str], WebResult | None] | None = None,
+        ai_detector: AIDetector | None = None,
     ) -> None:
         self.settings = settings
         self.transformer = transformer
         self.legacy = legacy
         self.web_checker = web_checker
+        if ai_detector is not None:
+            self.ai_detector = ai_detector
+        elif settings.enable_ai_check:
+            self.ai_detector = HeuristicAIDetector()
+        else:
+            self.ai_detector = None
 
     @classmethod
     def from_settings(cls, settings: Settings, base_dir=None) -> Detector:
@@ -110,7 +123,17 @@ class Detector:
         if settings.web_enabled:
             web_checker = WebChecker(settings).check
 
-        return cls(settings, transformer=transformer, legacy=legacy, web_checker=web_checker)
+        ai_detector = None
+        if settings.enable_ai_check:
+            ai_detector = AIDetector.from_settings(settings)
+
+        return cls(
+            settings,
+            transformer=transformer,
+            legacy=legacy,
+            web_checker=web_checker,
+            ai_detector=ai_detector,
+        )
 
     def engine_status(self) -> dict[str, str]:
         """Describe each backend for ``/health`` and the UI badge."""
@@ -123,6 +146,13 @@ class Detector:
 
         status["transformer"] = self._backend_status(self.transformer)
         status["legacy"] = self._backend_status(self.legacy)
+
+        if self.ai_detector is None:
+            status["ai"] = "off"
+        elif getattr(self.ai_detector, "transformer", None) is not None and not self.ai_detector.transformer.is_loaded:
+            status["ai"] = "lazy"
+        else:
+            status["ai"] = "ready"
         return status
 
     @staticmethod
@@ -168,13 +198,16 @@ class Detector:
         truncated = len(cleaned) > self.settings.max_content_chars
         content = cleaned[: self.settings.max_content_chars]
 
+        # Runs on every input and stays separate from the Fake/Real verdict.
+        ai = self._run_ai(content, trail)
+
         web = self._run_web(content, trail)
         if web is not None:
-            return self._finish(web, trail, truncated)
+            return self._finish(web, trail, truncated, ai)
 
         model = self._run_model(content, trail)
         if model is not None:
-            return self._finish(model, trail, truncated)
+            return self._finish(model, trail, truncated, ai)
 
         return Verdict(
             label="Unknown",
@@ -186,9 +219,31 @@ class Detector:
             method="No verdict",
             trail=tuple(step.to_dict() for step in trail),
             truncated=truncated,
+            ai_generated=ai,
         )
 
     # -- stages ---------------------------------------------------------
+
+    def _run_ai(self, text: str, trail: list[TrailStep]) -> dict | None:
+        if self.ai_detector is None:
+            trail.append(TrailStep("ai", "skipped", "AI-text check disabled"))
+            return None
+
+        try:
+            result = self.ai_detector.analyze(text)
+        except Exception as exc:  # noqa: BLE001 - an auxiliary stage must not break the run
+            logger.warning("AI-text check failed: %s", exc)
+            trail.append(TrailStep("ai", "error", str(exc)))
+            return None
+
+        trail.append(
+            TrailStep(
+                "ai",
+                "info",
+                f"{result.label} (AI likelihood {result.ai_probability}%, {result.method})",
+            )
+        )
+        return result.to_dict()
 
     def _run_web(self, text: str, trail: list[TrailStep]) -> Verdict | None:
         if self.web_checker is None:
@@ -253,7 +308,12 @@ class Detector:
         return None
 
     @staticmethod
-    def _finish(result: Verdict, trail: list[TrailStep], truncated: bool) -> Verdict:
+    def _finish(
+        result: Verdict,
+        trail: list[TrailStep],
+        truncated: bool,
+        ai: dict | None = None,
+    ) -> Verdict:
         return Verdict(
             label=result.label,
             confidence=result.confidence,
@@ -262,4 +322,5 @@ class Detector:
             evidence=result.evidence,
             trail=tuple(step.to_dict() for step in trail),
             truncated=truncated,
+            ai_generated=ai,
         )

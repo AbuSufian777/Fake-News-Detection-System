@@ -85,6 +85,10 @@ class Settings:
     enable_web_check: bool = True
     offline: bool = False
 
+    ai_model: str = "Hello-SimpleAI/chatgpt-detector-roberta"
+    enable_ai_check: bool = True
+    enable_ai_transformer: bool = True
+
     max_content_chars: int = 20_000
     max_model_chars: int = 1_500
     max_upload_bytes: int = 2_000_000
@@ -114,6 +118,11 @@ class Settings:
             enable_legacy=_env_bool("FND_ENABLE_LEGACY", True),
             enable_web_check=_env_bool("FND_ENABLE_WEB_CHECK", True),
             offline=_env_bool("FND_OFFLINE", False),
+            ai_model=_env_str(
+                "FND_AI_MODEL", "Hello-SimpleAI/chatgpt-detector-roberta"
+            ),
+            enable_ai_check=_env_bool("FND_ENABLE_AI_CHECK", True),
+            enable_ai_transformer=_env_bool("FND_ENABLE_AI_TRANSFORMER", True),
             max_content_chars=_env_int("FND_MAX_CONTENT_CHARS", 20_000, minimum=200),
             max_model_chars=_env_int("FND_MAX_MODEL_CHARS", 1_500, minimum=100),
             max_upload_bytes=_env_int("FND_MAX_UPLOAD_BYTES", 2_000_000, minimum=10_000),
