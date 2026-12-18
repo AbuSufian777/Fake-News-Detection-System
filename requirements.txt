@@ -1,7 +1,7 @@
 # Core web app. Enough for the live web check and the HTTP layer.
 # Install the language model with: pip install -r requirements-ml.txt
 Flask>=3.0,<4
-gunicorn>=21.2
+gunicorn>=27.0.1
 DDGS>=9.0,<10
 newspaper3k>=0.2.8
 lxml_html_clean>=0.4
