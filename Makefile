@@ -1,4 +1,4 @@
-.PHONY: help install install-ml run dev test lint format train docker clean
+.PHONY: help install install-ml run dev test lint format check hooks train docker clean
 
 help:
 	@echo "install     Install the web app dependencies"
@@ -8,6 +8,8 @@ help:
 	@echo "test        Run the test suite"
 	@echo "lint        Check style with ruff"
 	@echo "format      Format the code with ruff"
+	@echo "check       Run lint and tests"
+	@echo "hooks       Install the optional git pre-commit hook"
 	@echo "train       Train the fallback model (DATA=path/to/news.csv)"
 	@echo "docker      Build the Docker image"
 	@echo "clean       Remove caches"
@@ -33,6 +35,11 @@ lint:
 format:
 	ruff check --fix .
 	ruff format .
+
+check: lint test
+
+hooks:
+	pre-commit install
 
 train:
 	python train.py --data $(DATA) --download-nltk

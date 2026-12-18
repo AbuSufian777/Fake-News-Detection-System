@@ -1,0 +1,36 @@
+name: Question
+description: Ask how to use or set up the project
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check the README, the browser demo and existing issues first.
+        Do not include private text or secrets.
+  - type: textarea
+    id: question
+    attributes:
+      label: What do you need help with?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      placeholder: v2.1.0 or the commit hash
+  - type: dropdown
+    id: install
+    attributes:
+      label: How are you running the app?
+      options:
+        - GitHub Pages demo
+        - Google Colab
+        - Docker image
+        - Local Python install
+        - Other
+  - type: textarea
+    id: context
+    attributes:
+      label: What did you try?
+      description: Include the command, the input type and the error message.
+      render: shell

@@ -4,6 +4,8 @@ Check a news article for signs of misinformation and AI-written text, with or wi
 
 [![Try it on GitHub Pages](https://img.shields.io/badge/try%20it-GitHub%20Pages-222?logo=githubpages)](https://rdxhemadri.github.io/Fake-News-Detection-System/)
 [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/rdxhemadri/Fake-News-Detection-System/blob/main/docs/demo.ipynb)
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/rdxhemadri/Fake-News-Detection-System)
+[![GitHub release](https://img.shields.io/github/v/release/rdxhemadri/Fake-News-Detection-System?include_prereleases)](https://github.com/rdxhemadri/Fake-News-Detection-System/releases)
 [![Docker image](https://img.shields.io/badge/ghcr.io-fake--news--detection--system-2496ED?logo=docker&logoColor=white)](https://github.com/rdxhemadri/Fake-News-Detection-System/pkgs/container/fake-news-detection-system)
 [![CI](https://github.com/rdxhemadri/Fake-News-Detection-System/actions/workflows/ci.yml/badge.svg)](https://github.com/rdxhemadri/Fake-News-Detection-System/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -357,7 +359,11 @@ static/                 shared CSS and JavaScript
 benchmark/              50-item dataset, runner, raw results and REPORT.md
 scripts/                helper script for GitHub metadata and demo recording
 docs/                   screenshots, demo GIF, GitHub Pages demo and Colab notebook
-.github/workflows/      CI and GHCR Docker publish workflows
+.github/workflows/      CI, release and GHCR Docker publish workflows
+.devcontainer/          GitHub Codespaces dev environment
+SUPPORT.md              where to ask for help
+CITATION.cff            citation metadata for research use
+AGENTS.md               short rules for AI coding agents
 tests/                  pytest suite, no network and no torch needed
 ```
 
@@ -403,7 +409,9 @@ Ideas that would help most, roughly in order:
 
 ## Contributing
 
-Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first. For a security problem, follow [SECURITY.md](SECURITY.md) and do not open a public issue.
+Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first. For a security problem, follow [SECURITY.md](SECURITY.md) and do not open a public issue. Need help first? Read [SUPPORT.md](SUPPORT.md).
+
+You can start in GitHub Codespaces with the badge at the top. The dev container installs the test dependencies and forwards port 5000. Locally, run `make check` to run lint and tests together, or `make hooks` to install the optional pre-commit hook. Maintainers publish releases with the **Release** workflow (`.github/workflows/release.yml`) by tag `v*` or by manual run.
 
 ## Sponsor this project
 

@@ -4,14 +4,19 @@ Thanks for helping. This guide keeps changes easy to review.
 
 ## Set up a dev environment
 
+Zero setup: click **Open in GitHub Codespaces** in the README. The dev container installs the test dependencies and forwards port 5000.
+
+Or set up locally:
+
 ```bash
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements-dev.txt
 make run    # or: python app.py
-make test
-make lint
+make check  # lint and tests together
 ```
+
+`make hooks` installs an optional pre-commit hook that runs `ruff` before each commit.
 
 You do not need PyTorch to work on the web layer, the pipeline or the tests: they use test doubles. Install `requirements-ml.txt` only when you change the model code.
 
@@ -34,9 +39,13 @@ You do not need PyTorch to work on the web layer, the pipeline or the tests: the
 
 Edit `DEFAULT_TRUSTED_SOURCES` or `DEFAULT_FACT_CHECKERS` in `fnd/config.py`, or set `FND_TRUSTED_SOURCES` / `FND_FACT_CHECKERS` at runtime. Only add outlets with a public corrections policy.
 
-## Reporting a bug
+## Reporting a bug or asking a question
 
-Use the bug report form. Include the input, the expected result, the actual result and the log lines around the error. Remove private text from logs first.
+Use the bug report or question form. Include the input, the expected result, the actual result and the log lines around the error. Remove private text from logs first. [SUPPORT.md](SUPPORT.md) lists the other help paths.
+
+## Releases
+
+Maintainers publish a release by pushing a `v*` tag or by running the **Release** workflow with a tag such as `v0.1`. `.github/workflows/release.yml` creates the GitHub Release with generated notes. `.github/workflows/docker-publish.yml` publishes the Docker image for the same tag.
 
 ## Commit messages
 

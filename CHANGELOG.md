@@ -2,6 +2,20 @@
 
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [semantic versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Release workflow (`.github/workflows/release.yml`) that creates a GitHub Release on `v*` tags or on manual run, including a `v0.1` default tag.
+- GitHub Codespaces dev container (`.devcontainer/devcontainer.json`) with test dependencies and port 5000 forwarded.
+- Dependabot configuration for pip, GitHub Actions and Docker updates.
+- Issue template chooser (`.github/ISSUE_TEMPLATE/config.yml`), question issue form, `SUPPORT.md`, `CITATION.cff`, `.editorconfig`, optional pre-commit configuration and `AGENTS.md`.
+- Makefile targets `check` (lint and tests) and `hooks` (install pre-commit).
+
+### Fixed
+
+- The Docker publish workflow now sets up Docker Buildx before the build step, so the GitHub Actions cache works on the first run. It also tags the image with the branch or release tag name.
+
 ## [2.1.0] - 2026-12-18
 
 ### Added

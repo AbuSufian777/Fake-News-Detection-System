@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use this software in research, please cite it."
+title: "Fake News Detection System"
+type: software
+authors:
+  - alias: rdxhemadri
+    family-names: rdxhemadri
+version: 2.1.0
+date-released: 2026-12-18
+license: MIT
+repository-code: https://github.com/rdxhemadri/Fake-News-Detection-System
+url: https://rdxhemadri.github.io/Fake-News-Detection-System/
+keywords:
+  - fake news
+  - misinformation
+  - fact checking
+  - RoBERTa
+  - AI text detection
+  - Flask
