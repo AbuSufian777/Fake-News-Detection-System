@@ -5,8 +5,8 @@ type: software
 authors:
   - alias: rdxhemadri
     family-names: rdxhemadri
-version: 2.1.0
-date-released: 2026-12-18
+version: 0.2.0
+date-released: 2026-12-19
 license: MIT
 repository-code: https://github.com/rdxhemadri/Fake-News-Detection-System
 url: https://rdxhemadri.github.io/Fake-News-Detection-System/

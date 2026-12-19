@@ -324,7 +324,7 @@ Every setting is an environment variable with a safe default. Copy `.env.example
 | `FND_ENABLE_AGENT` | `false` | System 2 agent escalation |
 | `FND_AGENT_ENDPOINT` / `FND_AGENT_MODEL` / `FND_AGENT_API_KEY` | empty | Legacy single-endpoint agent settings (Ollama default when enabled) |
 | `FND_BRAIN_PROVIDER` / `FND_BRAIN_MODEL` | empty (auto) | Brain provider (`ollama`, `openrouter`, `anthropic`, ...) and model. See [`docs/BRAIN.md`](docs/BRAIN.md) |
-| `FND_BRAIN_BASE_URL` / `FND_BRAIN_API_KEY` | empty | Optional endpoint and key override for the explicit provider |
+| `FND_BRAIN_BASE_URL` / `FND_BRAIN_API_KEY` | empty | Optional endpoint and key override for the provider, or a custom endpoint when no provider is set |
 | `FND_BRAIN_FALLBACK` | empty | Comma-separated `provider:model` fallback chain |
 | `FND_BRAIN_MAX_TURNS` / `FND_BRAIN_MAX_RETRIES` / `FND_BRAIN_TIMEOUT` | `4` / `2` / `60` | Tool loop budget, retries per target and request timeout |
 | `FND_BRAIN_SESSION_DB` | empty | SQLite file for brain transcripts |
@@ -390,7 +390,7 @@ Status codes: `200` verdict returned, `401` bad or missing API key, `422` bad in
 ```json
 {
   "status": "ok",
-  "version": "2.1.0",
+  "version": "0.2.0",
   "offline_mode": false,
   "engines": {"web": "ready", "transformer": "lazy", "legacy": "missing", "ai": "lazy"}
 }

@@ -69,7 +69,8 @@ export FND_BRAIN_PROVIDER=lmstudio
 export FND_BRAIN_MODEL=<model id shown in LM Studio>
 ```
 
-With no `FND_BRAIN_PROVIDER` set, the brain probes Ollama, vLLM, llama.cpp and
+With no `FND_BRAIN_PROVIDER` set, an explicit `FND_BRAIN_BASE_URL` is used as a
+custom endpoint. Otherwise the brain probes Ollama, vLLM, llama.cpp and
 LM Studio in that order and uses the first reachable server. If none answers
 and no provider key is set, it stays on the free Ollama default.
 
@@ -203,7 +204,7 @@ a prompt preview.
 | `FND_ENABLE_AGENT` | `false` | Turn on System 2 escalation in the pipeline |
 | `FND_BRAIN_PROVIDER` | empty (auto) | Provider id from the table above |
 | `FND_BRAIN_MODEL` | provider default | Model id |
-| `FND_BRAIN_BASE_URL` | provider default | Override the endpoint |
+| `FND_BRAIN_BASE_URL` | provider default | Override the endpoint, or use it as a custom endpoint when no provider is set |
 | `FND_BRAIN_API_KEY` | empty | Key for the explicit provider or custom endpoint |
 | `FND_BRAIN_FALLBACK` | empty | `provider:model` fallback list |
 | `FND_BRAIN_MAX_TURNS` | `4` | Tool loop budget |

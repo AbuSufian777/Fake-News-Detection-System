@@ -4,6 +4,15 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Fixed
+
+- The Gemini OpenAI-compatible base URL (`/v1beta/openai`) is kept as is. It no longer gets an extra `/v1` path.
+- Auto-detection now uses `FND_BRAIN_BASE_URL` (or `brain_base_url`) as a custom endpoint when no provider is set. This also works when no model is set.
+- The brain modules use `datetime.timezone.utc` instead of `datetime.UTC`, so the test suite passes on Python 3.10 again.
+- The package version is `0.2.0` in `pyproject.toml`, `fnd/__init__.py`, `CITATION.cff` and the README example, to match the `v0.2.0` tag and the changelog.
+
+## [0.2.0] - 2026-12-19
+
 ### Added
 
 - Hermes-style model brain (`fnd/brain/`): provider registry for local open-weight servers (Ollama, vLLM, llama.cpp, LM Studio) and hosted providers (OpenRouter, OpenAI, Anthropic, Gemini, DeepSeek, Groq, Together, Fireworks, Hugging Face, Mistral, xAI, Nous, custom), runtime resolution with local-first auto-detection, key scoping, credential pools, retry and fallback chains.

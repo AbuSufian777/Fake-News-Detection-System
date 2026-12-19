@@ -11,7 +11,7 @@ Keeping the stable part first helps prompt caching on providers that support it.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 
 BASE_IDENTITY = (
     "You are the System 2 verification agent of a fake news detector. "
@@ -47,7 +47,7 @@ def build_system_prompt(
 ) -> str:
     """Build the tiered system prompt."""
     tool_line = ", ".join(tools) if tools else "(no tools available)"
-    timestamp = now or datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
+    timestamp = now or datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     sections = [
         "[stable]",
         identity,

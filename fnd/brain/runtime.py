@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 from dataclasses import dataclass
 
 from .client import ModelTarget
@@ -63,8 +64,13 @@ def _split_keys(raw: str) -> tuple[str, ...]:
     return tuple(item.strip() for item in (raw or "").split(",") if item.strip())
 
 
+# A base URL that already carries an API version, such as ``/v1``,
+# ``/v1beta/openai`` (Gemini) or ``/v2``. Do not append another version.
+_VERSIONED_PATH = re.compile(r"/v\d+(?:\.\d+)?(?:(?:alpha|beta)\d*)?(?:/openai)?$")
+
+
 def normalize_base_url(url: str) -> str:
-    """Return an OpenAI-compatible base URL that ends in ``/v1``."""
+    """Return an OpenAI-compatible base URL with one API version path."""
     cleaned = (url or "").strip().rstrip("/")
     if not cleaned:
         return ""
@@ -72,7 +78,7 @@ def normalize_base_url(url: str) -> str:
         cleaned = "http://" + cleaned
     if cleaned.endswith("/chat/completions"):
         cleaned = cleaned.removesuffix("/chat/completions")
-    if cleaned.endswith("/v1"):
+    if _VERSIONED_PATH.search(cleaned):
         return cleaned
     return cleaned + "/v1"
 
@@ -324,6 +330,36 @@ def _pick_local_model(profile: ProviderProfile, found: list[str]) -> str:
 
 
 def _auto_resolve(settings, model: str, *, probe: bool, probe_fn) -> ModelTarget:
+    # 0. An explicit base URL with no provider: use it as a custom endpoint.
+    raw_base = (
+        getattr(settings, "brain_base_url", "")
+        or os.environ.get("FND_BRAIN_BASE_URL", "")
+    ).strip()
+    if raw_base:
+        api_mode = (
+            API_ANTHROPIC if "api.anthropic.com" in raw_base else API_CHAT
+        )
+        base_url = (
+            raw_base.rstrip("/")
+            if api_mode == API_ANTHROPIC
+            else normalize_base_url(raw_base)
+        )
+        raw_key = (
+            getattr(settings, "brain_api_key", "")
+            or os.environ.get("FND_BRAIN_API_KEY", "")
+        )
+        keys = _split_keys(raw_key)
+        return ModelTarget(
+            provider="custom",
+            model=model or _GENERIC_MODEL,
+            api_mode=api_mode,
+            base_url=base_url,
+            api_key=keys[0] if keys else "",
+            key_pool=keys,
+            local=_is_local_url(base_url),
+            source="auto-base-url",
+        )
+
     # 1. Reachable local server. Free and offline.
     if probe:
         for provider_id in LOCAL_ORDER:
@@ -335,10 +371,6 @@ def _auto_resolve(settings, model: str, *, probe: bool, probe_fn) -> ModelTarget
             if found:
                 chosen = model or _pick_local_model(profile, found)
                 return _make_target(profile, chosen, settings, primary=False, source="auto-local")
-            if model and os.environ.get("FND_BRAIN_BASE_URL", "").strip():
-                # An explicit base URL with no probe answer: still let the
-                # client try it.
-                return _make_target(profile, model, settings, primary=False, source="auto-local")
 
     # 2. Hosted provider whose own environment variable holds a key.
     for provider_id in HOSTED_ORDER:

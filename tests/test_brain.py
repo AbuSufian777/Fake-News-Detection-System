@@ -164,6 +164,49 @@ def test_base_url_normalisation():
     assert normalize_base_url("http://localhost:11434/v1/chat/completions") == (
         "http://localhost:11434/v1"
     )
+    # Gemini uses an OpenAI-compatible path that already has a version.
+    gemini = "https://generativelanguage.googleapis.com/v1beta/openai"
+    assert normalize_base_url(gemini) == gemini
+    assert normalize_base_url(gemini + "/") == gemini
+    assert normalize_base_url(gemini + "/chat/completions") == gemini
+
+
+def test_gemini_provider_keeps_v1beta_openai_base_url(clean_env):
+    clean_env.setenv("GEMINI_API_KEY", "gem-key")
+    settings = Settings(brain_provider="gemini")
+    runtime = resolve_runtime(settings, probe=False)
+    expected = "https://generativelanguage.googleapis.com/v1beta/openai"
+    assert runtime.target.base_url == expected
+    center = FakeCenter(
+        FakeResponse(200, {"choices": [{"message": {"content": "ok"}}]})
+    )
+    client = BrainClient(runtime, http_post=center, sleep=lambda _s: None)
+    client.chat([{"role": "user", "content": "hi"}])
+    assert center.calls[0]["url"] == expected + "/chat/completions"
+
+
+def test_auto_resolution_uses_base_url_without_provider(clean_env):
+    clean_env.setenv("FND_BRAIN_BASE_URL", "http://127.0.0.1:8000")
+    clean_env.setenv("FND_BRAIN_API_KEY", "local-key")
+    runtime = resolve_runtime(Settings(), probe=True, probe_fn=lambda _url: [])
+    target = runtime.target
+    assert target.provider == "custom"
+    assert target.source == "auto-base-url"
+    assert target.base_url == "http://127.0.0.1:8000/v1"
+    assert target.model == "qwen3"
+    assert target.api_key == "local-key"
+    assert target.local is True
+
+
+def test_auto_resolution_uses_settings_base_url_without_model(clean_env):
+    settings = Settings(brain_base_url="https://example.test/v1beta/openai")
+    runtime = resolve_runtime(settings, probe=False)
+    target = runtime.target
+    assert target.provider == "custom"
+    assert target.source == "auto-base-url"
+    assert target.base_url == "https://example.test/v1beta/openai"
+    assert target.local is False
+    assert target.api_key == ""
 
 
 def test_auto_resolution_prefers_reachable_local_server(clean_env):

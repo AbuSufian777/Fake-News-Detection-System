@@ -166,7 +166,7 @@ To run Laya or Kev yourself, follow their own repository instructions. The app d
 
 ## System 2 agent escalation (free local Ollama default)
 
-Since v2.2.0 the agent runs on the Hermes-style model brain (`fnd/brain/`).
+Since v0.2.0 the agent runs on the Hermes-style model brain (`fnd/brain/`).
 It supports Ollama, vLLM, llama.cpp, LM Studio and hosted providers by key,
 with tool calling, retries, key rotation, a fallback chain and SQLite
 sessions. Full setup: [`BRAIN.md`](BRAIN.md).
