@@ -129,14 +129,9 @@ class Detector:
         if agent is not None:
             self.agent = agent
         elif settings.enable_agent:
-            # Default to a local open-source model through Ollama. Any
-            # OpenAI-compatible endpoint (including a paid BYOK one) also works.
-            endpoint = settings.agent_endpoint or "http://127.0.0.1:11434/v1"
-            self.agent = System2Agent(
-                endpoint,
-                model=settings.agent_model or "qwen3",
-                api_key=settings.agent_api_key,
-            )
+            # Resolve any local open-weight model or hosted BYOK provider via
+            # the brain runtime. Default: Ollama at 127.0.0.1:11434 with qwen3.
+            self.agent = System2Agent.from_settings(settings)
         else:
             self.agent = None
 

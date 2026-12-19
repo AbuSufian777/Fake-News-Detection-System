@@ -6,6 +6,11 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Added
 
+- Hermes-style model brain (`fnd/brain/`): provider registry for local open-weight servers (Ollama, vLLM, llama.cpp, LM Studio) and hosted providers (OpenRouter, OpenAI, Anthropic, Gemini, DeepSeek, Groq, Together, Fireworks, Hugging Face, Mistral, xAI, Nous, custom), runtime resolution with local-first auto-detection, key scoping, credential pools, retry and fallback chains.
+- Brain client with two API modes (`chat_completions` and native Anthropic `messages`), reasoning capture, tool calls, turn-budgeted agent loop, tiered system prompt, free fact-check tools (`web_search`, `reference_lookup`, `fetch_url`, `check_domain`, `extract_claim_terms`, `evidence_stance`), optional SQLite sessions, auxiliary model routing and `python -m fnd.brain` CLI.
+- `GET /api/brain` status route, `FND_BRAIN_*` and `FND_AUX_*` settings, and `docs/BRAIN.md` setup guide for local models and optional API keys.
+- System 2 escalation (`fnd/agent.py`) now runs on the brain runtime with tools, fallback and retries; legacy `FND_AGENT_ENDPOINT` settings still work.
+
 - Claim extraction and check-worthiness scoring (`fnd/claims.py`). The web check now searches individual claims instead of only the first two sentences.
 - System 1 gatekeeper (`fnd/decision.py`): content type (`news_report`, `satire_parody`, `opinion`, `rumor_forward`, `press_release`), check-worthiness and evidence stance (`supports`, `refutes_debunks`, `mentions_only`, `unrelated`). Default local heuristic; optional Laya, Kev, Jev or compatible HTTP provider.
 - Satire routing: satire pieces return `Satire` instead of being forced into `Real` or `Fake`.
@@ -30,6 +35,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Fixed
 
+- CI now installs `requirements.txt` before pytest, so tests that use `requests` pass on every matrix version.
 - The Docker publish workflow now sets up Docker Buildx before the build step, so the GitHub Actions cache works on the first run. It also tags the image with the branch or release tag name.
 
 ## [2.1.0] - 2026-12-18

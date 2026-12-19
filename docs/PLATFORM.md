@@ -166,6 +166,13 @@ To run Laya or Kev yourself, follow their own repository instructions. The app d
 
 ## System 2 agent escalation (free local Ollama default)
 
+Since v2.2.0 the agent runs on the Hermes-style model brain (`fnd/brain/`).
+It supports Ollama, vLLM, llama.cpp, LM Studio and hosted providers by key,
+with tool calling, retries, key rotation, a fallback chain and SQLite
+sessions. Full setup: [`BRAIN.md`](BRAIN.md).
+
+### Legacy single-endpoint notes
+
 The agent is off by default. It runs only when the first-pass confidence is between `FND_AGENT_UNCERTAIN_LOW` and `FND_AGENT_UNCERTAIN_HIGH` (defaults 0.35 and 0.75), when no engine answered, or when evidence conflicts.
 
 The free default is a local open-source model through [Ollama](https://ollama.com). Install Ollama, pull a model, and turn the agent on:

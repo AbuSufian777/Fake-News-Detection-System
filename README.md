@@ -128,7 +128,8 @@ Every feature has a free, keyless, open-source default. Paid or hosted models ar
 | Media analysis (`fnd/media.py`) | Image, video and audio hashes, metadata, C2PA and optional detector regions/timestamps | On; ML detector optional |
 | Audit bundles (`fnd/audit.py`) | Hash and optional HMAC signature per check, SQLite/PostgreSQL storage, JSON export, `/api/audit/<id>` | On; secret and storage optional |
 | API protection (`fnd/security.py`) | API keys and fixed-window rate limits, memory or Redis | Open by default |
-| System 2 escalation (`fnd/agent.py`) | Second opinion only when confidence is uncertain or sources conflict (local Ollama by default, any OpenAI-compatible endpoint optional) | Off |
+| System 2 escalation (`fnd/agent.py`) | Second opinion only when confidence is uncertain or sources conflict | Off |
+| Model brain (`fnd/brain/`) | Connects to any local open-weight model (Ollama, vLLM, llama.cpp, LM Studio) or any hosted provider through your own API key. Adds tool calling, retries, key pools, fallback chain, sessions and a CLI. See [`docs/BRAIN.md`](docs/BRAIN.md) | Local Ollama default when the agent is on |
 | Browser extension (`extension/`) | Manifest V3 popup that sends the current page text to `/api/predict` | Load unpacked |
 
 Quick optional setup:
@@ -146,11 +147,16 @@ export FND_AUDIT_SQLITE_PATH="./data/audits.db"
 # export FND_DATABASE_URL=postgresql://fnd:fnd@127.0.0.1:5432/fnd
 # export FND_DECISION_PROVIDER=kev              # local open-source Laya/Kev
 # export FND_DECISION_ENDPOINT=http://127.0.0.1:8000
-# Free local System 2 via Ollama:
+# Free local System 2 via Ollama (ollama pull qwen3 first):
 # export FND_ENABLE_AGENT=true
-# export FND_AGENT_ENDPOINT=http://127.0.0.1:11434/v1
-# export FND_AGENT_MODEL=qwen3
+# FND_BRAIN_PROVIDER, FND_BRAIN_MODEL and a fallback chain are optional.
+# Hosted models need your own key (for example OPENROUTER_API_KEY).
 # export FND_WEBHOOK_URL=http://127.0.0.1:8065/hooks/your-id
+
+# Check the model brain:
+python -m fnd.brain providers   # local providers first
+python -m fnd.brain status      # resolved provider, model and tools
+python -m fnd.brain test        # small call to check the connection
 ```
 
 Upload a media file in the web UI, or use:
@@ -316,7 +322,13 @@ Every setting is an environment variable with a safe default. Copy `.env.example
 | `FND_MEDIA_DETECTOR_ENDPOINT` | empty | Optional HTTP media detector returning regions/timestamps |
 | `FND_MAX_MEDIA_BYTES` | `50000000` | Largest accepted media upload |
 | `FND_ENABLE_AGENT` | `false` | System 2 agent escalation |
-| `FND_AGENT_ENDPOINT` / `FND_AGENT_MODEL` / `FND_AGENT_API_KEY` | empty (`http://127.0.0.1:11434/v1` / `qwen3` when enabled) | OpenAI-compatible agent endpoint (Ollama default), model and optional BYOK key |
+| `FND_AGENT_ENDPOINT` / `FND_AGENT_MODEL` / `FND_AGENT_API_KEY` | empty | Legacy single-endpoint agent settings (Ollama default when enabled) |
+| `FND_BRAIN_PROVIDER` / `FND_BRAIN_MODEL` | empty (auto) | Brain provider (`ollama`, `openrouter`, `anthropic`, ...) and model. See [`docs/BRAIN.md`](docs/BRAIN.md) |
+| `FND_BRAIN_BASE_URL` / `FND_BRAIN_API_KEY` | empty | Optional endpoint and key override for the explicit provider |
+| `FND_BRAIN_FALLBACK` | empty | Comma-separated `provider:model` fallback chain |
+| `FND_BRAIN_MAX_TURNS` / `FND_BRAIN_MAX_RETRIES` / `FND_BRAIN_TIMEOUT` | `4` / `2` / `60` | Tool loop budget, retries per target and request timeout |
+| `FND_BRAIN_SESSION_DB` | empty | SQLite file for brain transcripts |
+| `FND_AUX_PROVIDER` / `FND_AUX_MODEL` | empty (main model) | Side-task model for summaries and rewrites |
 | `FND_API_KEYS` | empty | Comma-separated API keys; empty means open API |
 | `FND_RATE_LIMIT_PER_MINUTE` | `60` | API requests per minute per key or IP; `0` disables |
 | `FND_TRUST_PROXY` | `false` | Read client IP from `X-Forwarded-For` behind a trusted proxy |
@@ -437,7 +449,9 @@ fnd/
   audit.py              signed audit bundles and SQLite/PostgreSQL storage
   security.py           API keys and rate limiting
   cache.py              memory or Redis TTL cache
-  agent.py              optional System 2 escalation
+  agent.py              optional System 2 escalation on the brain runtime
+  brain/                model brain: provider profiles, runtime resolver, client,
+                        tools, prompt tiers, agent loop, sessions, aux client, CLI
   webhooks.py           optional generic/Slack webhook notification
   detector.py           pipeline, verdict object, engine status
   app.py                Flask app factory and routes
@@ -445,7 +459,7 @@ templates/              index, result and error pages
 static/                 shared CSS and JavaScript
 benchmark/              50-item dataset, runner, raw results and REPORT.md
 scripts/                helper script for GitHub metadata and demo recording
-docs/                   screenshots, demo GIF, GitHub Pages demo, Colab notebook, PLATFORM.md
+docs/                   screenshots, demo GIF, GitHub Pages demo, Colab notebook, PLATFORM.md, BRAIN.md
 extension/              Manifest V3 browser extension (load unpacked)
 .github/workflows/      CI, release and GHCR Docker publish workflows
 .devcontainer/          GitHub Codespaces dev environment
@@ -478,7 +492,7 @@ Be honest about what this tool cannot do:
 - **Search quality is limited** by the search backend, rate limits and the wording of each claim query.
 - **Provenance is optional and partial.** C2PA needs `c2pa-python`; domain age needs `python-whois`. Fact-check search is free and keyless by default; a Google Fact Check key is optional BYOK. A missing C2PA manifest is common and is not proof of manipulation.
 - **Media ML detection is not bundled.** The app ships deterministic hashes, metadata and C2PA. Configure a local image model or a remote detector for deepfake scores, regions and timestamps. Video and audio models are not included.
-- **System 2 agent is optional.** It runs a local open-source model through Ollama by default when enabled, or any OpenAI-compatible endpoint. It is off by default, can be wrong, and should not be treated as a source of truth.
+- **System 2 agent is optional.** It runs on the model brain: a local open-weight model through Ollama by default when enabled, or a hosted provider with your own key. It is off by default, can be wrong, and should not be treated as a source of truth. See [`docs/BRAIN.md`](docs/BRAIN.md).
 - **Audit bundles are only tamper-evident with a secret.** Without `FND_AUDIT_SECRET`, anyone can recompute the hash. Keep the secret on the server.
 - **API keys and rate limits are off by default** for local use. Turn them on before a public deployment.
 - **Benchmark numbers are from the previous release.** `benchmark/REPORT.md` predates claim-level verification and satire routing. Rerun `python benchmark/run_benchmark.py` to publish fresh numbers.

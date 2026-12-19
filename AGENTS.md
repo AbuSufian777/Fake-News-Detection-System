@@ -19,5 +19,7 @@ You do not need PyTorch for tests or for the web layer. Tests use test doubles a
 - A pipeline stage must never raise. Log the error, record it in the trail, and let the next stage run.
 - Do not invent a confidence number. Report the number the model gives you.
 - The AI-generated text check is separate. It must never change the Real/Fake verdict.
+- The model brain (`fnd/brain/`) must work with local open-weight models first. Hosted providers are optional BYOK only. Never send one provider's key to another provider's base URL.
+- Tests must not need a model or API key. Use injected fake HTTP responses for brain tests.
 - Add a test for new behaviour.
 - Do not add a Co-Authored-By or tool credit line to commits.

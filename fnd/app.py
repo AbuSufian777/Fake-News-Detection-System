@@ -156,6 +156,12 @@ def create_app(
     def api_analyze_media():
         return _handle_media(engine, settings, audit_store, json_response=True)
 
+    @app.get("/api/brain")
+    def api_brain():
+        from .brain.cli import brain_status  # noqa: PLC0415 - light import
+
+        return jsonify(brain_status(settings)), 200
+
     @app.get("/api/audit/<record_id>")
     def api_audit(record_id: str):
         record = audit_store.get(record_id)
