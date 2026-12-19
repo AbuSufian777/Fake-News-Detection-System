@@ -45,7 +45,7 @@ Use the bug report or question form. Include the input, the expected result, the
 
 ## Releases
 
-Maintainers publish a release by pushing a `v*` tag or by running the **Release** workflow with a tag such as `v0.1`. `.github/workflows/release.yml` creates the GitHub Release with generated notes. `.github/workflows/docker-publish.yml` publishes the Docker image for the same tag.
+Maintainers publish a release by pushing a `v*` tag or by running the **Release** workflow with a tag such as `v0.2.0`. `.github/workflows/release.yml` creates the GitHub Release with generated notes. `.github/workflows/docker-publish.yml` publishes the Docker image for the same tag.
 
 ## Commit messages
 
