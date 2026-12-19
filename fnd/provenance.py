@@ -393,6 +393,55 @@ def domain_info(url: str, *, timeout: float = 5.0) -> dict:
         except Exception as exc:  # noqa: BLE001 - offline or TLS failure
             info["tls_error"] = str(exc)
 
+    # RDAP is the free, keyless and current registration data source for gTLDs.
+    try:
+        import requests  # noqa: PLC0415
+
+        response = requests.get(
+            f"https://rdap.org/domain/{host}",
+            headers={"Accept": "application/rdap+json"},
+            timeout=timeout,
+        )
+        if response.status_code == 200:
+            payload = response.json()
+            events = {
+                str(item.get("eventAction", "")).lower(): item.get("eventDate", "")
+                for item in payload.get("events", [])
+                if isinstance(item, dict)
+            }
+            created = events.get("registration") or events.get("registered")
+            registrar = ""
+            for entity in payload.get("entities", []) or []:
+                if not isinstance(entity, dict):
+                    continue
+                roles = entity.get("roles") or []
+                if "registrar" in roles:
+                    vcard = entity.get("vcardArray") or []
+                    if len(vcard) > 1 and isinstance(vcard[1], list):
+                        for entry in vcard[1]:
+                            if isinstance(entry, list) and entry and entry[0] == "fn":
+                                registrar = str(entry[3]) if len(entry) > 3 else ""
+                                break
+                    break
+            info["rdap"] = {
+                "creation_date": str(created or ""),
+                "registrar": registrar,
+            }
+            if created:
+                try:
+                    parsed = datetime.fromisoformat(str(created).replace("Z", "+00:00"))
+                    if parsed.tzinfo is None:
+                        parsed = parsed.replace(tzinfo=timezone.utc)
+                    info["rdap"]["age_days"] = (
+                        datetime.now(timezone.utc) - parsed
+                    ).days
+                except Exception:  # noqa: BLE001 - unusual date format
+                    pass
+        else:
+            info["rdap"] = {"error": f"HTTP {response.status_code}"}
+    except Exception as exc:  # noqa: BLE001 - optional and rate-limited
+        info["rdap"] = {"error": str(exc)}
+
     try:
         import whois  # noqa: PLC0415 - optional package
 

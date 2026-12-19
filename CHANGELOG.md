@@ -13,6 +13,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Partial AI-text scoring with `ai_span_ratio` and `flagged_spans` in `fnd/ai_detect.py`.
 - Provenance and OSINT layer (`fnd/provenance.py`): SHA-256, EXIF/XMP, perceptual hash, C2PA Content Credentials, domain/TLS, keyless fact-check search via `ddgs`, and optional OpenAlex/Crossref/Wikidata/Wikipedia/GDELT/Wayback lookups. Google Fact Check Tools API is now optional BYOK only.
 - Free and open-source first defaults: keyless fact-check lookup, generic webhook (self-hosted Mattermost/Rocket.Chat compatible), and Ollama as the default System 2 agent endpoint. Paid or hosted models are optional bring-your-own-key.
+- Optional local NLI evidence stance (`fnd/nli.py`, `FND_ENABLE_NLI`): uses a small open model such as `cross-encoder/nli-deberta-v3-xsmall` on CPU, with automatic fallback to the heuristic.
+- Keyless RDAP domain registration lookup in `fnd/provenance.py` (works without extra packages; `python-whois` remains optional).
 - Multimodal media analysis (`fnd/media.py`) and routes `/analyze-media` and `/api/analyze-media` for image, video and audio files, with optional local image classifier or remote detector regions/timestamps.
 - Signed audit bundles (`fnd/audit.py`) with record hash, optional HMAC-SHA256 signature, SQLite/PostgreSQL storage, JSON export and `GET /api/audit/<id>`.
 - API keys (`FND_API_KEYS`), rate limiting (`FND_RATE_LIMIT_PER_MINUTE`) and shared Redis cache/limiter (`FND_REDIS_URL`).

@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from .claims import Claim, best_claim, claim_overlap, extract_claims
+from .nli import LocalNLI
 from .text_utils import normalize_whitespace
 
 logger = logging.getLogger(__name__)
@@ -394,15 +395,29 @@ def build_provider(settings) -> SystemOneProvider | None:
 class SystemOneGatekeeper:
     """Run content type, check-worthiness and stance questions."""
 
-    def __init__(self, settings, *, provider: SystemOneProvider | None = None) -> None:
+    def __init__(
+        self,
+        settings,
+        *,
+        provider: SystemOneProvider | None = None,
+        nli: LocalNLI | None = None,
+    ) -> None:
         self.settings = settings
         self.heuristic = HeuristicSystemOne()
         self.provider = provider if provider is not None else build_provider(settings)
+        if nli is not None:
+            self.nli = nli
+        elif getattr(settings, "enable_nli", False):
+            self.nli = LocalNLI(settings.nli_model)
+        else:
+            self.nli = None
 
     @property
     def method(self) -> str:
         if self.provider is not None:
             return self.provider.name
+        if self.nli is not None:
+            return self.nli.name
         return self.heuristic.name
 
     def _normalise_choice(self, choice: str, choices: tuple[str, ...]) -> str:
@@ -498,14 +513,29 @@ class SystemOneGatekeeper:
                     return StanceDecision(choice, confidence, self.provider.name)
             except Exception as exc:  # noqa: BLE001
                 logger.info("System 1 provider failed for stance: %s", exc)
+        if self.nli is not None:
+            result = self.nli.stance(claim, passage)
+            if result is not None:
+                stance, confidence = result
+                return StanceDecision(stance, confidence, self.nli.name)
         return self.heuristic.evidence_stance(claim, passage, source_kind=source_kind)
 
     def status(self) -> str:
-        return "ready" if self.provider is not None else "heuristic"
+        if self.provider is not None:
+            return "ready"
+        if self.nli is not None:
+            return "nli"
+        return "heuristic"
 
     def describe(self) -> dict:
+        if self.provider is not None:
+            provider = self.provider.name
+        elif self.nli is not None:
+            provider = self.nli.name
+        else:
+            provider = "heuristic"
         return {
-            "provider": self.provider.name if self.provider is not None else "heuristic",
+            "provider": provider,
             "status": self.status(),
             "content_types": list(CONTENT_TYPES),
             "stances": list(EVIDENCE_STANCES),

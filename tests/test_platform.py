@@ -44,6 +44,28 @@ def test_claims_are_extracted_and_scored():
     assert check_worthiness("Hi, please subscribe to our channel") < check_worthiness(ARTICLE)
 
 
+def test_gatekeeper_uses_local_nli_when_enabled():
+    class FakeNLI:
+        name = "Local NLI (fake)"
+
+        def stance(self, _claim, _passage):
+            return "refutes_debunks", 0.91
+
+    gatekeeper = SystemOneGatekeeper(Settings(enable_nli=True), nli=FakeNLI())
+    decision = gatekeeper.evidence_stance("free laptops", "Officials say the offer is false")
+    assert decision.stance == "refutes_debunks"
+    assert decision.method == "Local NLI (fake)"
+    assert gatekeeper.status() == "nli"
+
+
+def test_local_nli_reports_unavailable_without_transformers(monkeypatch):
+    from fnd.nli import LocalNLI
+
+    nli = LocalNLI("missing-model")
+    monkeypatch.setattr(nli, "_failed", True)
+    assert nli.stance("claim", "passage") is None
+
+
 def test_gatekeeper_detects_satire_and_keeps_real_news_normal():
     gatekeeper = SystemOneGatekeeper(Settings())
     satire = gatekeeper.classify_content(SATIRE)

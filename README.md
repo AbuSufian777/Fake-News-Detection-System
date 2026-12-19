@@ -120,7 +120,7 @@ Every feature has a free, keyless, open-source default. Paid or hosted models ar
 | Feature | What it does | Default |
 | --- | --- | --- |
 | Claim extraction (`fnd/claims.py`) | Splits text into check-worthy sentences and builds one search query per claim | On |
-| System 1 gatekeeper (`fnd/decision.py`) | Classifies content type (news, satire, opinion, rumour, press release), check-worthiness and evidence stance | On (local heuristic); optional open-source Laya/Kev or BYOK HTTP endpoint |
+| System 1 gatekeeper (`fnd/decision.py`) | Classifies content type (news, satire, opinion, rumour, press release), check-worthiness and evidence stance | On (local heuristic); optional local NLI model, open-source Laya/Kev, or BYOK HTTP endpoint |
 | Debunk-aware web check (`fnd/web_check.py`) | Searches claims and treats a correction or debunk as contradiction instead of support | On |
 | Satire routing | Satire is labelled `Satire`, not forced into `Real` or `Fake` | On |
 | Partial AI-text scoring | Adds `ai_span_ratio` and `flagged_spans` to the separate AI-text result | On |
@@ -306,6 +306,7 @@ Every setting is an environment variable with a safe default. Copy `.env.example
 | `FND_DECISION_PROVIDER` | `heuristic` | `heuristic`, `laya`, `kev`, `jev` or `http` |
 | `FND_DECISION_ENDPOINT` | empty | HTTP endpoint for the decision provider |
 | `FND_DECISION_MODEL` / `FND_DECISION_API_KEY` | empty | Model name and optional BYOK key for a hosted provider |
+| `FND_ENABLE_NLI` / `FND_NLI_MODEL` | `false` / `cross-encoder/nli-deberta-v3-xsmall` | Free local NLI stance model; needs `requirements-ml.txt` |
 | `FND_ENABLE_PROVENANCE` | `true` | Hashes, metadata, domain and source provenance |
 | `FND_ENABLE_C2PA` | `true` | Inspect C2PA manifests when `c2pa-python` is installed |
 | `FND_FACT_CHECK_API_KEY` | empty | Optional BYOK Google Fact Check Tools API key; empty uses the free keyless search |
@@ -425,7 +426,8 @@ fnd/
   text_utils.py         cleaning, similarity, sentence-aware truncation
   scraper.py            URL safety check and article extraction
   claims.py             claim extraction and check-worthiness scoring
-  decision.py           System 1 gatekeeper (heuristic or Laya/Kev/Jev HTTP)
+  decision.py           System 1 gatekeeper (heuristic, local NLI or Laya/Kev/Jev HTTP)
+  nli.py                optional local NLI evidence stance model
   web_check.py          claim-level trusted sources, fact-checkers, stance and cache
   transformer.py        RoBERTa stage, loaded on first use
   legacy.py             TF-IDF stage

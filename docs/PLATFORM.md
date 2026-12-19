@@ -11,7 +11,8 @@ This guide covers the platform layer. The default install is free, open source a
 | Fact-check lookup | Keyless search of fact-checker sites with `ddgs` (`fnd/provenance.py`) | `FND_FACT_CHECK_API_KEY` (Google Fact Check Tools API) |
 | Science / reference context | OpenAlex, Crossref, Wikidata, Wikipedia and GDELT APIs | None needed |
 | Archived page history | Internet Archive Wayback Machine API | None needed |
-| System 1 content/stance gatekeeper | Local rule-based heuristic (`HeuristicSystemOne`) | Local open-source Laya/Kev, or hosted Jev/any HTTP endpoint |
+| System 1 content/stance gatekeeper | Local rule-based heuristic (`HeuristicSystemOne`) or local NLI (`cross-encoder/nli-deberta-v3-xsmall`) | Local open-source Laya/Kev, or hosted Jev/any HTTP endpoint |
+| Domain age / registration | RDAP (`rdap.org`, keyless) | `python-whois` optional fallback |
 | System 2 second opinion | Local open-source model with Ollama (`qwen3`, `llama3.1` and others) | Any OpenAI-compatible endpoint with `FND_AGENT_API_KEY` |
 | Image/video/audio ML detector | Local open-source Hugging Face image model, or a self-hosted detector | Any hosted detector endpoint with optional key |
 | Auth, cache, queue, audit store | API keys you generate, in-memory cache, SQLite | Redis, PostgreSQL (both open source, self-hosted) |
@@ -24,7 +25,7 @@ This guide covers the platform layer. The default install is free, open source a
 | Layer | Module | What it does |
 | --- | --- | --- |
 | Claim extraction | `fnd/claims.py` | Splits text into sentences, scores check-worthiness, builds one search query per claim |
-| System 1 gatekeeper | `fnd/decision.py` | Content type (news, satire, opinion, rumour, press release), check-worthiness and evidence stance |
+| System 1 gatekeeper | `fnd/decision.py`, `fnd/nli.py` | Content type (news, satire, opinion, rumour, press release), check-worthiness and evidence stance |
 | Claim-level web check | `fnd/web_check.py` | Searches top claims with `ddgs`; debunks count as contradiction, not support |
 | Partial AI-text scoring | `fnd/ai_detect.py` | Adds `ai_span_ratio` and `flagged_spans` for sentence windows |
 | Provenance / OSINT | `fnd/provenance.py` | SHA-256, EXIF/XMP, perceptual hash, C2PA, domain/TLS/WHOIS, keyless fact-check search, open reference lookups, Wayback |
@@ -57,6 +58,24 @@ export FND_FACT_CHECK_API_KEY="your-key"
 ```
 
 You can change the fact-checker domains with `FND_FACT_CHECKERS` (comma separated).
+
+## Free local NLI stance model (optional)
+
+The default stance check is a fast local heuristic. For better accuracy, turn on the free local NLI model. No API key is needed.
+
+```bash
+pip install -r requirements-ml.txt
+export FND_ENABLE_NLI=true
+export FND_NLI_MODEL=cross-encoder/nli-deberta-v3-xsmall
+```
+
+The default model is small (about 70M parameters, Apache-2.0) and runs on CPU. For a GPU or more accuracy, try `MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli` (MIT) or `MoritzLaurer/mDeBERTa-v3-base-mnli-xnli` (multilingual, MIT). The app maps entailment to support, contradiction to debunk/refute, and neutral to unrelated. If the model cannot load, the gatekeeper falls back to the heuristic.
+
+NLI neutral does not mean "not enough evidence". Absence of evidence is handled by retrieval coverage, not by this score.
+
+## Domain age with RDAP (free, keyless)
+
+`provenance.domain` now includes `rdap` with the registration date and registrar from `https://rdap.org/domain/<host>`. Since 2025, RDAP is the current source for gTLD registration data. No package or key is needed. `python-whois` is kept as an optional extra.
 
 ## Open OSINT lookups
 
@@ -349,6 +368,35 @@ The response keeps `label`, `confidence`, `reason`, `method`, `evidence`, `trail
 | Browser extension store listing | Not published | Load `extension/` unpacked in Chrome or Edge |
 | Fresh benchmark | Predates claim-level checks and satire routing | Run `python benchmark/run_benchmark.py` |
 | GitHub Pages demo | Runs only the offline AI-text heuristic in JavaScript | Use the Flask app or the GHCR Docker image for the full platform |
+
+## Research-backed options and current status
+
+This table lists the main open-source tools found in the current research. "Done" means it is in this repo now. "Next" means it is a good free upgrade for later.
+
+| Area | Status | Free open-source tool or source |
+| --- | --- | --- |
+| Claim extraction and search per claim | Done | `fnd/claims.py` + `ddgs` |
+| Debunk-aware stance with local model | Done (optional) | `cross-encoder/nli-deberta-v3-xsmall`; DeBERTa-v3 FEVER/NLI models (MIT) |
+| Keyless fact-check lookup | Done | `ddgs` search on fact-checker sites |
+| ClaimReview open feed | Next | Data Commons live feed `https://storage.googleapis.com/datacommons-feeds/factcheck/latest/data.json` (CC BY 4.0, no key) |
+| Open OSINT APIs | Done | GDELT, Wayback/CDX, OpenAlex, Crossref, Wikidata, Wikipedia, RDAP |
+| Domain reputation list | Next | Iffy.news Index (free CSV/JSON), CRED-1 (CC BY 4.0), OpenSources (LGPL-3.0, old) |
+| Image AI detector | Done via generic model setting | `OwensLab/commfor-model-384` (MIT, 21.8M), `abacusai/Smaug-AI-Image-Detector` (Apache-2.0, 439M) |
+| Audio deepfake detector | Next | AASIST / AASIST-L (`clovaai/aasist`, MIT, very small) |
+| Video deepfake detector | Next | DeepfakeBench detectors (CC BY-NC 4.0, research only); AIGVDBench/GenVidBench are benchmarks |
+| Inpainting localisation | Next | FUSED (MIT) on GPU; IML-ViT (MIT) |
+| Perceptual hash | Done | Built-in dHash; PDQ (BSD) and `imagehash` (BSD) are stronger options |
+| C2PA and metadata | Done | `c2pa-python`, Pillow, FFmpeg/ffprobe, ExifTool (GPL-3.0) |
+| Local System 1 model | Optional via HTTP | Laya (Apache-2.0), Kev (Apache-2.0), SemIf scoring harness (MIT code) |
+| Local System 2 model | Done | Ollama + Qwen3 (Apache-2.0) or Phi-4-mini (MIT) |
+| Multilingual stance | Next | `MoritzLaurer/mDeBERTa-v3-base-mnli-xnli` (MIT), `BAAI/bge-m3` zero-shot (MIT) |
+| Clickbait/style flag | Next | `ENTUM-AI/roberta-clickbait-classifier` (Apache-2.0), `caush/Clickbait1` (MIT) |
+| Open fake-news datasets | Reference | X-FACT (MIT), FEVER (CC BY-SA 3.0), AVeriTeC (CC BY-NC 4.0) |
+| AI-text detectors | Done (separate flag) | Local classifier + heuristic; GLTR, Binoculars, Fast-DetectGPT are research tools |
+
+Paid or keyed services kept secondary or avoided: Google Fact Check Tools API (optional BYOK), MBFC API, NewsGuard, Serper/Google Search keys, Hive, Reality Defender, Sensity, Resemble Detect, TinEye API, SynthID closed detector. Hosted Jev is BYOK only.
+
+Datasets and checkpoints have their own licenses. Check them before commercial use. In particular, AVeriTeC, HerO, DeepfakeBench and Bespoke-MiniCheck-7B are non-commercial; Bespoke-MiniCheck-7B and openjev weights are CC BY-NC 4.0.
 
 ## Known limits
 
