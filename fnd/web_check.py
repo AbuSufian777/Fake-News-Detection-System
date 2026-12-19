@@ -1,19 +1,25 @@
-"""Live cross-referencing against trusted outlets and fact-checking sites.
+"""Live claim-level cross-referencing against trusted outlets and fact-checkers.
 
-The stage only returns a verdict when the evidence is clear. Ambiguous search
-results return ``None`` so the language model gets the final say.
+The stage splits the input into check-worthy claims, searches each claim, and
+classifies the stance of every result. A debunk from a fact-checker or a
+trusted outlet counts as contradiction, not support. That stops a page about a
+false claim from confirming the claim.
+
+Ambiguous search results return ``None`` so the next stage gets the final say.
 """
 
 from __future__ import annotations
 
 import hashlib
 import logging
-import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 
+from .cache import Cache, TTLCache, build_cache  # noqa: F401 - TTLCache re-exported for tests
+from .claims import Claim, claim_overlap, extract_claims
 from .config import Settings
-from .text_utils import normalize_whitespace, similarity
+from .decision import HeuristicSystemOne, SystemOneGatekeeper
+from .text_utils import normalize_whitespace
 
 logger = logging.getLogger(__name__)
 
@@ -28,8 +34,6 @@ FACT_CHECK_WORDS: tuple[str, ...] = (
     "no evidence",
 )
 
-# A search result must share enough wording with the article to count as
-# evidence. Titles of unrelated stories never reach this score.
 SEARCH_CALLABLE = Callable[[str, int], Sequence[dict]]
 
 
@@ -41,6 +45,8 @@ class Evidence:
     url: str
     stance: str  # "supports" | "contradicts"
     title: str = ""
+    claim: str = ""
+    snippet: str = ""
 
     def to_dict(self) -> dict[str, str]:
         return {
@@ -48,6 +54,8 @@ class Evidence:
             "url": self.url,
             "stance": self.stance,
             "title": self.title,
+            "claim": self.claim,
+            "snippet": self.snippet,
         }
 
 
@@ -59,38 +67,8 @@ class WebResult:
     confidence: float
     reason: str
     evidence: list[Evidence] = field(default_factory=list)
-
-
-class TTLCache:
-    """Small in-memory cache so repeated checks do not hammer the search API."""
-
-    def __init__(self, ttl_seconds: int, max_entries: int = 256) -> None:
-        self.ttl = max(0, ttl_seconds)
-        self.max_entries = max_entries
-        self._store: dict[str, tuple[float, object]] = {}
-
-    def get(self, key: str):
-        if self.ttl <= 0:
-            return None
-        entry = self._store.get(key)
-        if not entry:
-            return None
-        stored_at, value = entry
-        if time.monotonic() - stored_at > self.ttl:
-            self._store.pop(key, None)
-            return None
-        return value
-
-    def set(self, key: str, value) -> None:
-        if self.ttl <= 0:
-            return
-        if len(self._store) >= self.max_entries:
-            oldest = min(self._store, key=lambda k: self._store[k][0])
-            self._store.pop(oldest, None)
-        self._store[key] = (time.monotonic(), value)
-
-    def clear(self) -> None:
-        self._store.clear()
+    conflict: bool = False
+    claims_checked: int = 0
 
 
 def _domain(url: str) -> str:
@@ -121,42 +99,74 @@ def default_search(query: str, max_results: int) -> list[dict]:
 
 
 class WebChecker:
-    """Cross-reference an article against the open web."""
+    """Cross-reference an article against the open web, claim by claim."""
 
     def __init__(
         self,
         settings: Settings,
         *,
         search: SEARCH_CALLABLE | None = None,
-        cache: TTLCache | None = None,
+        cache: Cache | None = None,
+        gatekeeper: SystemOneGatekeeper | None = None,
     ) -> None:
         self.settings = settings
         self.search = search or default_search
-        self.cache = cache or TTLCache(settings.cache_ttl_seconds)
+        self.cache = cache if cache is not None else build_cache(settings)
+        if gatekeeper is not None:
+            self.gatekeeper = gatekeeper
+        elif settings.enable_decision:
+            self.gatekeeper = SystemOneGatekeeper(settings)
+        else:
+            self.gatekeeper = None
+        self.fallback = HeuristicSystemOne()
 
     def check(self, text: str) -> WebResult | None:
         """Return a verdict backed by evidence, or ``None`` when unclear."""
-        query = self._build_query(text)
-        if not query:
+        targets = self._targets(text)
+        if not targets:
             return None
 
-        key = hashlib.sha256(query.encode("utf-8")).hexdigest()
-        cached = self.cache.get(key)
-        if cached is not None:
-            return cached  # type: ignore[return-value]
+        collected: list[dict] = []
+        seen_urls: set[str] = set()
+        for _claim_text, query in targets:
+            key = "search:" + hashlib.sha256(query.encode("utf-8")).hexdigest()
+            cached = self.cache.get(key)
+            if cached is not None:
+                results = list(cached)
+            else:
+                try:
+                    results = list(self.search(query, self.settings.web_result_count))
+                except Exception as exc:  # noqa: BLE001 - never break the pipeline
+                    logger.info("Web check error: %s", exc)
+                    results = []
+                if results:
+                    self.cache.set(key, results)
+            for result in results:
+                url = str(result.get("href") or result.get("url") or "").strip()
+                if not url or url in seen_urls:
+                    continue
+                seen_urls.add(url)
+                collected.append(result)
 
-        try:
-            results = list(self.search(query, self.settings.web_result_count))
-        except Exception as exc:  # noqa: BLE001 - never break the pipeline
-            logger.info("Web check error: %s", exc)
+        if not collected:
             return None
+        return self._score(targets, collected)
 
-        if not results:
-            return None
-
-        outcome = self._score(query, results)
-        self.cache.set(key, outcome)
-        return outcome
+    def _targets(self, text: str) -> list[tuple[str, str]]:
+        """Return ``(claim_text, search_query)`` pairs."""
+        cleaned = normalize_whitespace(text)
+        if len(cleaned) < 20:
+            return []
+        if self.settings.enable_claims:
+            claims: list[Claim] = extract_claims(
+                cleaned,
+                max_claims=min(2, max(1, self.settings.max_claims)),
+            )
+            targets = [(claim.text, claim.query) for claim in claims]
+            if targets:
+                return targets
+        query = self._build_query(cleaned)
+        return [(cleaned[:200], query)] if query else []
 
     def _build_query(self, text: str) -> str:
         cleaned = normalize_whitespace(text)
@@ -166,7 +176,16 @@ class WebChecker:
         words = cleaned.split()
         return " ".join(words[:28])[:200]
 
-    def _score(self, query: str, results: Sequence[dict]) -> WebResult | None:
+    def _stance(self, claim: str, passage: str, source_kind: str):
+        if self.gatekeeper is not None:
+            return self.gatekeeper.evidence_stance(claim, passage, source_kind=source_kind)
+        return self.fallback.evidence_stance(claim, passage, source_kind=source_kind)
+
+    def _score(
+        self,
+        targets: Sequence[tuple[str, str]],
+        results: Sequence[dict],
+    ) -> WebResult | None:
         supporting: list[Evidence] = []
         contradicting: list[Evidence] = []
 
@@ -176,31 +195,56 @@ class WebChecker:
             snippet = normalize_whitespace(str(result.get("body") or ""))
             if not url or not (title or snippet):
                 continue
-
-            # Only keep results that talk about the same story.
-            if similarity(query, title) < self.settings.web_min_similarity:
-                continue
-
             domain = _domain(url)
             if not domain:
                 continue
 
             if _matches(domain, self.settings.fact_checkers):
-                blob = f"{title} {snippet}".lower()
-                if any(word in blob for word in FACT_CHECK_WORDS):
-                    contradicting.append(
-                        Evidence(domain, url, "contradicts", title)
-                    )
+                source_kind = "fact_checker"
             elif _matches(domain, self.settings.trusted_sources):
-                supporting.append(Evidence(domain, url, "supports", title))
+                source_kind = "trusted"
+            else:
+                continue
 
-        return self._decide(supporting, contradicting)
+            blob = f"{title} {snippet}".strip()
+            claim_text, overlap = self._best_claim(targets, blob)
+            if not claim_text or overlap < self.settings.web_min_similarity:
+                continue
+
+            decision = self._stance(claim_text, blob, source_kind)
+            if decision.stance == "refutes_debunks":
+                contradicting.append(
+                    Evidence(domain, url, "contradicts", title, claim_text, snippet[:500])
+                )
+            elif decision.stance == "supports":
+                supporting.append(
+                    Evidence(domain, url, "supports", title, claim_text, snippet[:500])
+                )
+
+        return self._decide(supporting, contradicting, len(targets))
+
+    @staticmethod
+    def _best_claim(
+        targets: Sequence[tuple[str, str]],
+        passage: str,
+    ) -> tuple[str, float]:
+        best_text = ""
+        best_overlap = 0.0
+        for claim_text, _query in targets:
+            overlap = claim_overlap(claim_text, passage)
+            if overlap > best_overlap:
+                best_text, best_overlap = claim_text, overlap
+        return best_text, best_overlap
 
     def _decide(
-        self, supporting: Sequence[Evidence], contradicting: Sequence[Evidence]
+        self,
+        supporting: Sequence[Evidence],
+        contradicting: Sequence[Evidence],
+        claims_checked: int = 1,
     ) -> WebResult | None:
         support_score = len(supporting) * 2
         contradict_score = len(contradicting) * 4
+        conflict = bool(supporting and contradicting)
 
         if contradict_score == 0 and support_score == 0:
             return None
@@ -211,8 +255,10 @@ class WebChecker:
             return WebResult(
                 label="Fake",
                 confidence=round(confidence, 1),
-                reason=f"Fact-checkers ({names}) have published a correction about this claim.",
+                reason=f"Fact-checkers or trusted outlets ({names}) report a correction about this claim.",
                 evidence=list(contradicting)[:5],
+                conflict=conflict,
+                claims_checked=claims_checked,
             )
 
         if support_score > contradict_score:
@@ -221,8 +267,10 @@ class WebChecker:
             return WebResult(
                 label="Real",
                 confidence=round(confidence, 1),
-                reason=f"Several trusted outlets ({names}) report the same story.",
+                reason=f"Several trusted outlets ({names}) report the same claim.",
                 evidence=list(supporting)[:5],
+                conflict=conflict,
+                claims_checked=claims_checked,
             )
 
         return None

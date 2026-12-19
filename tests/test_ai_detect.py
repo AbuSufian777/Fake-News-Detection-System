@@ -75,6 +75,8 @@ def test_ai_result_to_dict_is_json_ready():
         "method": "method",
         "reason": "reason",
         "signals": ["signal"],
+        "ai_span_ratio": 0.0,
+        "flagged_spans": [],
     }
 
 

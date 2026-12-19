@@ -1,0 +1,768 @@
+"""Deterministic provenance and OSINT helpers.
+
+This layer uses no machine-learning model. It records file hashes, metadata,
+C2PA Content Credentials, domain and TLS details, and open fact-check or
+reference lookups. Every helper is optional and offline-safe: a missing
+package or network returns a clear note instead of an error.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import hashlib
+import io
+import json
+import logging
+import os
+import re
+import shutil
+import socket
+import ssl
+import subprocess
+import tempfile
+from datetime import datetime, timezone
+from pathlib import Path
+from urllib.parse import urlparse
+
+from .claims import best_claim
+from .config import DEFAULT_FACT_CHECKERS
+from .text_utils import normalize_whitespace
+
+logger = logging.getLogger(__name__)
+
+
+def _utc_now() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def sha256_bytes(data: bytes) -> str:
+    return hashlib.sha256(data or b"").hexdigest()
+
+
+def sha256_text(text: str) -> str:
+    return hashlib.sha256((text or "").encode("utf-8")).hexdigest()
+
+
+def sha256_file(path: str | os.PathLike) -> str:
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def perceptual_hash(data: bytes | None = None, path: str | os.PathLike | None = None) -> str | None:
+    """Return a 64-bit difference hash for an image, or ``None``.
+
+    Needs Pillow. A perceptual hash finds reposted media that was resized or
+    recompressed. It is not a proof of origin.
+    """
+    try:
+        from PIL import Image  # noqa: PLC0415 - optional dependency
+    except Exception:  # noqa: BLE001
+        return None
+
+    try:
+        source = path if path is not None else io.BytesIO(data or b"")
+        with Image.open(source) as image:
+            gray = image.convert("L").resize((9, 8))
+            pixels = list(gray.getdata())
+        bits = 0
+        for row in range(8):
+            for col in range(8):
+                left = pixels[row * 9 + col]
+                right = pixels[row * 9 + col + 1]
+                bits = (bits << 1) | (1 if left > right else 0)
+        return f"{bits:016x}"
+    except Exception as exc:  # noqa: BLE001 - unreadable image
+        logger.info("Perceptual hash failed: %s", exc)
+        return None
+
+
+def _safe_value(value):
+    if isinstance(value, (str, int, float, bool)) or value is None:
+        return value
+    if isinstance(value, bytes):
+        if len(value) > 256:
+            return f"<{len(value)} bytes>"
+        try:
+            return value.decode("utf-8", errors="replace")
+        except Exception:  # noqa: BLE001
+            return value.hex()
+    if isinstance(value, (list, tuple)):
+        return [_safe_value(item) for item in value[:20]]
+    if isinstance(value, dict):
+        return {str(key): _safe_value(item) for key, item in list(value.items())[:40]}
+    return str(value)[:256]
+
+
+def extract_metadata(
+    data: bytes,
+    filename: str = "",
+    content_type: str = "",
+) -> dict:
+    """Read basic file metadata and image EXIF/XMP when Pillow is installed."""
+    metadata: dict = {
+        "filename": filename,
+        "size_bytes": len(data or b""),
+        "content_type": content_type,
+        "extension": Path(filename).suffix.lower() if filename else "",
+    }
+    image_meta: dict = {}
+    try:
+        from PIL import ExifTags, Image  # noqa: PLC0415 - optional dependency
+
+        with Image.open(io.BytesIO(data)) as image:
+            image_meta["format"] = image.format
+            image_meta["width"] = image.width
+            image_meta["height"] = image.height
+            image_meta["mode"] = image.mode
+            info = {
+                str(key): _safe_value(value)
+                for key, value in (image.info or {}).items()
+                if key not in {"icc_profile", "exif"}
+            }
+            if info:
+                image_meta["info"] = info
+            exif = image.getexif()
+            if exif:
+                tags = {}
+                for tag_id, value in exif.items():
+                    name = ExifTags.TAGS.get(tag_id, str(tag_id))
+                    if name in {"MakerNote", "UserComment", "PrintImageMatching"}:
+                        continue
+                    tags[name] = _safe_value(value)
+                image_meta["exif"] = tags
+    except Exception:  # noqa: BLE001 - not an image or Pillow not installed
+        pass
+    if image_meta:
+        metadata["image"] = image_meta
+
+    if not image_meta and shutil.which("ffprobe"):
+        metadata["av"] = _ffprobe_metadata(data, filename)
+    return metadata
+
+
+def _ffprobe_metadata(data: bytes, filename: str) -> dict:
+    suffix = Path(filename).suffix or ".bin"
+    temp_name = ""
+    try:
+        with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as handle:
+            handle.write(data)
+            temp_name = handle.name
+        completed = subprocess.run(
+            [
+                "ffprobe",
+                "-v",
+                "quiet",
+                "-print_format",
+                "json",
+                "-show_format",
+                "-show_streams",
+                temp_name,
+            ],
+            capture_output=True,
+            text=True,
+            timeout=8,
+            check=False,
+        )
+        if completed.returncode != 0 or not completed.stdout.strip():
+            return {}
+        parsed = json.loads(completed.stdout)
+        streams = []
+        for stream in parsed.get("streams", [])[:6]:
+            streams.append(
+                {
+                    "codec_type": stream.get("codec_type"),
+                    "codec_name": stream.get("codec_name"),
+                    "width": stream.get("width"),
+                    "height": stream.get("height"),
+                    "duration": stream.get("duration"),
+                    "sample_rate": stream.get("sample_rate"),
+                    "channels": stream.get("channels"),
+                }
+            )
+        fmt = parsed.get("format", {})
+        return {
+            "format_name": fmt.get("format_name"),
+            "duration": fmt.get("duration"),
+            "bit_rate": fmt.get("bit_rate"),
+            "tags": _safe_value(fmt.get("tags", {})),
+            "streams": streams,
+        }
+    except Exception as exc:  # noqa: BLE001
+        logger.info("ffprobe metadata failed: %s", exc)
+        return {}
+    finally:
+        if temp_name:
+            with contextlib.suppress(OSError):
+                os.unlink(temp_name)
+
+
+def _parse_c2pa_manifest(store) -> dict:
+    """Extract the useful fields from a C2PA manifest store."""
+    if isinstance(store, (bytes, bytearray)):
+        store = store.decode("utf-8", errors="replace")
+    if isinstance(store, str):
+        try:
+            store = json.loads(store)
+        except json.JSONDecodeError:
+            return {"found": False, "error": "manifest store was not JSON"}
+    if not isinstance(store, dict):
+        return {"found": False, "error": "unexpected manifest store type"}
+
+    active_id = store.get("active_manifest") or store.get("activeManifest")
+    manifests = store.get("manifests") or {}
+    if not manifests:
+        return {"found": False}
+    manifest = manifests.get(active_id) if isinstance(manifests, dict) and active_id else None
+    if manifest is None and isinstance(manifests, dict) and manifests:
+        active_id, manifest = next(iter(manifests.items()))
+    if not isinstance(manifest, dict):
+        return {"found": False}
+
+    actions: list[dict] = []
+    training_mining = None
+    assertions = manifest.get("assertions") or []
+    if isinstance(assertions, dict):
+        assertions = list(assertions.values())
+    for assertion in assertions:
+        if not isinstance(assertion, dict):
+            continue
+        label = str(assertion.get("label") or "")
+        data = assertion.get("data") or assertion.get("value") or {}
+        if label.startswith("c2pa.actions") and isinstance(data, dict):
+            raw_actions = data.get("actions") or data.get("action") or []
+            if isinstance(raw_actions, dict):
+                raw_actions = [raw_actions]
+            for action in raw_actions:
+                if isinstance(action, dict):
+                    actions.append(
+                        {
+                            "action": action.get("action"),
+                            "digitalSourceType": action.get("digitalSourceType"),
+                            "softwareAgent": _safe_value(action.get("softwareAgent")),
+                            "when": action.get("when"),
+                        }
+                    )
+        if "training-mining" in label:
+            training_mining = _safe_value(data)
+
+    signature = manifest.get("signature_info") or manifest.get("signatureInfo") or {}
+    validation = manifest.get("validation_status") or manifest.get("validationStatus")
+    return {
+        "found": True,
+        "active_manifest": active_id,
+        "claim_generator": manifest.get("claim_generator") or manifest.get("claimGenerator"),
+        "signer": _safe_value(signature.get("issuer") or signature.get("common_name") or signature),
+        "signature_info": _safe_value(signature),
+        "validation_status": _safe_value(validation),
+        "actions": actions[:30],
+        "digital_source_type": next(
+            (item.get("digitalSourceType") for item in actions if item.get("digitalSourceType")),
+            None,
+        ),
+        "training_mining": training_mining,
+    }
+
+
+def inspect_c2pa(data: bytes | None = None, *, path: str | os.PathLike | None = None) -> dict:
+    """Inspect a C2PA Content Credentials manifest with ``c2pa-python``."""
+    result: dict = {
+        "available": False,
+        "checked": False,
+        "found": False,
+        "reason": "",
+    }
+    temp_name = ""
+    try:
+        try:
+            import c2pa  # noqa: PLC0415 - optional dependency
+        except Exception as exc:  # noqa: BLE001
+            result["reason"] = f"c2pa-python not installed: {exc}"
+            return result
+
+        result["available"] = True
+        target = path
+        if target is None:
+            suffix = ".bin"
+            with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as handle:
+                handle.write(data or b"")
+                temp_name = handle.name
+            target = temp_name
+
+        store = None
+        try:
+            reader = c2pa.Reader(target)  # type: ignore[attr-defined]
+            for attr in ("json", "get_manifest_store", "manifest_store"):
+                value = getattr(reader, attr, None)
+                if callable(value):
+                    store = value()
+                    break
+                if value is not None:
+                    store = value
+                    break
+        except Exception as exc:  # noqa: BLE001 - fall back to module helper
+            logger.info("c2pa Reader failed: %s", exc)
+            try:
+                for name in ("read_file", "read"):
+                    helper = getattr(c2pa, name, None)
+                    if callable(helper):
+                        store = helper(str(target))
+                        break
+            except Exception as inner:  # noqa: BLE001
+                result["checked"] = True
+                result["reason"] = f"C2PA read failed: {inner}"
+                return result
+
+        result["checked"] = True
+        if store is None:
+            result["reason"] = "No C2PA manifest store returned"
+            return result
+        parsed = _parse_c2pa_manifest(store)
+        if isinstance(store, str) and store.strip().startswith("{"):
+            with contextlib.suppress(Exception):
+                parsed["manifest_store"] = json.loads(store)
+        result.update(parsed)
+        if not parsed.get("found"):
+            result["reason"] = "No C2PA manifest found"
+        elif parsed.get("error"):
+            result["reason"] = parsed["error"]
+        return result
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("C2PA inspection failed: %s", exc)
+        result["reason"] = f"C2PA inspection failed: {exc}"
+        return result
+    finally:
+        if temp_name:
+            with contextlib.suppress(OSError):
+                os.unlink(temp_name)
+
+
+def domain_info(url: str, *, timeout: float = 5.0) -> dict:
+    """Return host, DNS and TLS certificate details for a URL."""
+    parsed = urlparse((url or "").strip())
+    host = (parsed.hostname or "").lower()
+    info: dict = {"url": url, "host": host, "scheme": parsed.scheme}
+    if not host:
+        info["error"] = "no host"
+        return info
+    try:
+        addresses = []
+        for item in socket.getaddrinfo(host, None):
+            address = item[4][0]
+            if address not in addresses:
+                addresses.append(address)
+        info["addresses"] = addresses[:8]
+    except Exception as exc:  # noqa: BLE001
+        info["dns_error"] = str(exc)
+
+    if parsed.scheme == "https":
+        try:
+            context = ssl.create_default_context()
+            with (
+                socket.create_connection((host, 443), timeout=timeout) as sock,
+                context.wrap_socket(sock, server_hostname=host) as tls,
+            ):
+                cert = tls.getpeercert() or {}
+            not_after = cert.get("notAfter")
+            issuer = {
+                item[0]: item[1]
+                for item in (cert.get("issuer") or ())
+                if isinstance(item, tuple) and len(item) == 2
+            }
+            subject = {
+                item[0]: item[1]
+                for item in (cert.get("subject") or ())
+                if isinstance(item, tuple) and len(item) == 2
+            }
+            info["tls"] = {
+                "not_before": cert.get("notBefore"),
+                "not_after": not_after,
+                "issuer": issuer.get("commonName") or issuer.get("organizationName") or "",
+                "subject": subject.get("commonName") or "",
+            }
+            if not_after:
+                try:
+                    expires = ssl.cert_time_to_seconds(not_after)
+                    import time  # noqa: PLC0415
+
+                    info["tls"]["days_remaining"] = round((expires - time.time()) / 86400, 1)
+                except Exception:  # noqa: BLE001
+                    pass
+        except Exception as exc:  # noqa: BLE001 - offline or TLS failure
+            info["tls_error"] = str(exc)
+
+    try:
+        import whois  # noqa: PLC0415 - optional package
+
+        record = whois.whois(host)
+        created = record.get("creation_date")
+        if isinstance(created, list):
+            created = created[0] if created else None
+        registration = record.get("registrar")
+        info["whois"] = {
+            "creation_date": str(created) if created else "",
+            "registrar": str(registration) if registration else "",
+        }
+        if created:
+            try:
+                age_days = (datetime.now(timezone.utc) - created.replace(tzinfo=timezone.utc)).days
+                info["whois"]["age_days"] = age_days
+            except Exception:  # noqa: BLE001
+                pass
+    except Exception:  # noqa: BLE001 - optional and often rate-limited
+        info["whois"] = None
+    return info
+
+
+_FACT_CHECK_RATING_RE = re.compile(
+    r"\b(false|fake|hoax|debunked|debunk|misleading|misinformation|satire|no evidence|"
+    r"half[- ]true|mostly false|mostly true|pants on fire|unproven|untrue|true|correct)\b",
+    re.IGNORECASE,
+)
+
+
+def _host(url: str) -> str:
+    try:
+        host = url.split("//", 1)[1].split("/", 1)[0]
+    except IndexError:
+        return ""
+    return host.lower().removeprefix("www.").split(":")[0]
+
+
+def _matches_domain(host: str, domains) -> bool:
+    return any(host == item or host.endswith("." + item) for item in domains)
+
+
+def _fact_check_osint(
+    query: str,
+    domains=(),
+    *,
+    limit: int = 5,
+) -> dict:
+    """Keyless fact-check lookup using the free ``ddgs`` search package.
+
+    It searches fact-checker sites for the claim and reads the rating word from
+    the result title or snippet. No account or API key is needed.
+    """
+    try:
+        from ddgs import DDGS  # noqa: PLC0415 - optional but in core requirements
+    except Exception as exc:  # noqa: BLE001
+        return {
+            "enabled": True,
+            "source": "ddgs",
+            "results": [],
+            "note": f"ddgs is not installed: {exc}",
+        }
+
+    allowed = tuple(domains) or DEFAULT_FACT_CHECKERS
+    try:
+        raw = list(DDGS().text(f"{query[:160]} fact check", max_results=max(limit * 2, 8)) or [])
+    except Exception as exc:  # noqa: BLE001 - network failures are expected offline
+        logger.info("Keyless fact-check search failed: %s", exc)
+        return {"enabled": True, "source": "ddgs", "results": [], "error": str(exc)}
+
+    results = []
+    for item in raw:
+        url = str(item.get("href") or item.get("url") or "").strip()
+        host = _host(url)
+        if not url or not _matches_domain(host, allowed):
+            continue
+        title = normalize_whitespace(str(item.get("title") or ""))
+        snippet = normalize_whitespace(str(item.get("body") or ""))
+        match = _FACT_CHECK_RATING_RE.search(f"{title} {snippet}")
+        results.append(
+            {
+                "text": query[:200],
+                "claimant": "",
+                "rating": match.group(0) if match else "",
+                "publisher": host,
+                "review_url": url,
+                "review_date": "",
+                "language": "",
+                "snippet": snippet[:300],
+            }
+        )
+        if len(results) >= limit:
+            break
+    return {
+        "enabled": True,
+        "source": "ddgs",
+        "method": "Keyless search of fact-checker sites (ddgs)",
+        "results": results,
+    }
+
+
+def fact_check_lookup(
+    query: str,
+    api_key: str = "",
+    *,
+    domains=(),
+    timeout: float = 6.0,
+    limit: int = 5,
+) -> dict:
+    """Look up existing fact-checks for a claim.
+
+    The default path is free and needs no key: it searches fact-checker sites
+    with ``ddgs``. If you set ``FND_FACT_CHECK_API_KEY``, the optional Google
+    Fact Check Tools API is used instead (bring your own key).
+    """
+    cleaned = normalize_whitespace(query)
+    if not cleaned:
+        return {"enabled": True, "results": [], "note": "empty query"}
+    if not api_key:
+        return _fact_check_osint(cleaned, domains, limit=limit)
+    try:
+        import requests  # noqa: PLC0415
+
+        response = requests.get(
+            "https://factchecktools.googleapis.com/v1alpha1/claims:search",
+            params={"query": cleaned[:200], "key": api_key, "pageSize": limit},
+            timeout=timeout,
+        )
+        response.raise_for_status()
+        payload = response.json()
+    except Exception as exc:  # noqa: BLE001
+        return {"enabled": True, "source": "google_fact_check_api", "results": [], "error": str(exc)}
+
+    results = []
+    for claim in payload.get("claims", [])[:limit]:
+        review = (claim.get("claimReview") or [{}])[0]
+        results.append(
+            {
+                "text": claim.get("text", ""),
+                "claimant": claim.get("claimant", ""),
+                "rating": review.get("textualRating", ""),
+                "publisher": (review.get("publisher") or {}).get("name", ""),
+                "review_url": review.get("url", ""),
+                "review_date": review.get("reviewDate", ""),
+                "language": review.get("languageCode", ""),
+            }
+        )
+    return {
+        "enabled": True,
+        "source": "google_fact_check_api",
+        "results": results,
+    }
+
+
+def wayback_lookup(url: str, *, timeout: float = 5.0) -> dict:
+    """Check the free Internet Archive Wayback Machine for saved copies of a URL."""
+    cleaned = (url or "").strip()
+    if not cleaned:
+        return {"available": False, "note": "no URL"}
+    try:
+        import requests  # noqa: PLC0415
+
+        response = requests.get(
+            "https://archive.org/wayback/available",
+            params={"url": cleaned},
+            timeout=timeout,
+        )
+        response.raise_for_status()
+        snapshot = (response.json().get("archived_snapshots") or {}).get("closest") or {}
+    except Exception as exc:  # noqa: BLE001 - offline or rate-limited
+        return {"available": False, "error": str(exc)}
+    return {
+        "available": bool(snapshot.get("available")),
+        "url": snapshot.get("url", ""),
+        "timestamp": snapshot.get("timestamp", ""),
+        "status": snapshot.get("status", ""),
+        "source": "Internet Archive Wayback Machine",
+    }
+
+
+def _openalex_lookup(query: str, timeout: float = 5.0) -> list[dict]:
+    import requests  # noqa: PLC0415
+
+    response = requests.get(
+        "https://api.openalex.org/works",
+        params={"search": query[:200], "per-page": 3},
+        timeout=timeout,
+    )
+    response.raise_for_status()
+    return [
+        {
+            "title": item.get("display_name", ""),
+            "url": item.get("doi") or item.get("id", ""),
+            "year": item.get("publication_year"),
+            "source": "OpenAlex",
+        }
+        for item in response.json().get("results", [])[:3]
+    ]
+
+
+def _crossref_lookup(query: str, timeout: float = 5.0) -> list[dict]:
+    import requests  # noqa: PLC0415
+
+    response = requests.get(
+        "https://api.crossref.org/works",
+        params={"query": query[:200], "rows": 3},
+        timeout=timeout,
+    )
+    response.raise_for_status()
+    items = response.json().get("message", {}).get("items", [])
+    results = []
+    for item in items[:3]:
+        title = item.get("title") or [""]
+        results.append(
+            {
+                "title": title[0] if isinstance(title, list) else str(title),
+                "url": item.get("URL", ""),
+                "year": (item.get("issued", {}).get("date-parts") or [[None]])[0][0],
+                "source": "Crossref",
+            }
+        )
+    return results
+
+
+def _wikipedia_lookup(query: str, timeout: float = 5.0) -> list[dict]:
+    import requests  # noqa: PLC0415
+
+    response = requests.get(
+        "https://en.wikipedia.org/w/api.php",
+        params={
+            "action": "query",
+            "list": "search",
+            "srsearch": query[:200],
+            "format": "json",
+            "srlimit": 3,
+        },
+        timeout=timeout,
+    )
+    response.raise_for_status()
+    results = []
+    for item in response.json().get("query", {}).get("search", [])[:3]:
+        title = item.get("title", "")
+        results.append(
+            {
+                "title": title,
+                "description": normalize_whitespace(item.get("snippet", ""))[:200],
+                "url": "https://en.wikipedia.org/wiki/" + title.replace(" ", "_"),
+                "source": "Wikipedia",
+            }
+        )
+    return results
+
+
+def _gdelt_lookup(query: str, timeout: float = 5.0) -> list[dict]:
+    """Search the free GDELT news index (no key) for recent coverage."""
+    import requests  # noqa: PLC0415
+
+    response = requests.get(
+        "https://api.gdeltproject.org/api/v2/doc/doc",
+        params={
+            "query": query[:200],
+            "mode": "artlist",
+            "maxrecords": 3,
+            "format": "json",
+            "sort": "datedesc",
+        },
+        timeout=timeout,
+    )
+    response.raise_for_status()
+    try:
+        articles = response.json().get("articles", [])
+    except ValueError:
+        return []
+    return [
+        {
+            "title": item.get("title", ""),
+            "url": item.get("url", ""),
+            "source": item.get("domain", "") or "GDELT",
+            "date": item.get("seendate", ""),
+        }
+        for item in articles[:3]
+    ]
+
+
+def _wikidata_lookup(query: str, timeout: float = 5.0) -> list[dict]:
+    import requests  # noqa: PLC0415
+
+    response = requests.get(
+        "https://www.wikidata.org/w/api.php",
+        params={
+            "action": "wbsearchentities",
+            "search": query[:200],
+            "language": "en",
+            "format": "json",
+            "limit": 3,
+        },
+        timeout=timeout,
+    )
+    response.raise_for_status()
+    return [
+        {
+            "title": item.get("label") or item.get("id", ""),
+            "description": item.get("description", ""),
+            "url": item.get("concepturi", ""),
+            "source": "Wikidata",
+        }
+        for item in response.json().get("search", [])[:3]
+    ]
+
+
+def reference_lookup(query: str, *, timeout: float = 5.0) -> dict:
+    """Look up science and encyclopedia context on open reference APIs."""
+    cleaned = normalize_whitespace(query)
+    if not cleaned:
+        return {}
+    result: dict = {}
+    for name, helper in (
+        ("openalex", _openalex_lookup),
+        ("crossref", _crossref_lookup),
+        ("wikidata", _wikidata_lookup),
+        ("wikipedia", _wikipedia_lookup),
+        ("gdelt", _gdelt_lookup),
+    ):
+        try:
+            result[name] = helper(cleaned, timeout=timeout)
+        except Exception as exc:  # noqa: BLE001 - network failures are expected
+            result[name] = {"error": str(exc)}
+    return result
+
+
+def provenance_report(
+    *,
+    data: bytes | None = None,
+    filename: str = "",
+    text: str = "",
+    url: str = "",
+    settings=None,
+) -> dict:
+    """Build the deterministic provenance record for one analysis."""
+    report: dict = {"checked_at": _utc_now()}
+    if data is not None:
+        report["sha256"] = sha256_bytes(data)
+        report["size_bytes"] = len(data)
+        report["metadata"] = extract_metadata(data, filename)
+        if settings is None or settings.enable_c2pa:
+            report["c2pa"] = inspect_c2pa(data)
+    if text:
+        report["text_sha256"] = sha256_text(text)
+        report["text_chars"] = len(text)
+    if url:
+        host = urlparse(url).hostname or ""
+        if settings is not None and settings.offline:
+            report["domain"] = {"url": url, "host": host, "offline": True}
+        else:
+            timeout = getattr(settings, "osint_timeout", 5.0) if settings else 5.0
+            report["domain"] = domain_info(url, timeout=timeout)
+
+    offline = bool(getattr(settings, "offline", False)) if settings else False
+    if text and settings is not None and not offline:
+        claim = best_claim(text)
+        query = claim.query if claim else normalize_whitespace(text)[:200]
+        if settings.enable_fact_check_api:
+            report["fact_checks"] = fact_check_lookup(
+                query,
+                settings.fact_check_api_key,
+                domains=settings.fact_checkers,
+                timeout=settings.osint_timeout,
+            )
+        if settings.enable_external_osint:
+            report["references"] = reference_lookup(query, timeout=settings.osint_timeout)
+            if url:
+                report["wayback"] = wayback_lookup(url, timeout=settings.osint_timeout)
+    return report

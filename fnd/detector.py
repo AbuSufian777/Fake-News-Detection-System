@@ -2,15 +2,17 @@
 
 Stage order:
 
-1. Live web check - real evidence from fact-checkers and trusted outlets.
+0. System 1 gatekeeper - content type, check-worthiness and claims. Satire is
+   routed away from Real/Fake instead of being forced into a truth label.
+1. Live claim-level web check - evidence from fact-checkers and trusted outlets.
 2. RoBERTa - language-model judgement of the text itself.
 3. Legacy TF-IDF model - last resort when the transformer is unavailable.
+4. Optional System 2 agent - only when confidence is in the uncertain band or
+   sources conflict.
 
 A separate AI-generated text check runs on every input. It reports its own
-``ai_generated`` field and never changes the Fake/Real verdict.
-
-Each stage adds a line to ``Verdict.trail`` so the UI can show what actually
-ran instead of hiding the reasoning.
+``ai_generated`` field with partial span coverage and never changes the
+Real/Fake verdict.
 """
 
 from __future__ import annotations
@@ -20,8 +22,11 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Protocol
 
+from .agent import System2Agent, needs_escalation
 from .ai_detect import AIDetector, HeuristicAIDetector
+from .claims import Claim, extract_claims
 from .config import Settings
+from .decision import ContentDecision, SystemOneGatekeeper
 from .legacy import LegacyClassifier
 from .text_utils import normalize_whitespace
 from .transformer import TransformerClassifier
@@ -53,7 +58,7 @@ class TrailStep:
 class Verdict:
     """The result of one analysis."""
 
-    label: str  # "Fake" | "Real" | "Unknown"
+    label: str  # "Fake" | "Real" | "Satire" | "Unknown"
     confidence: float  # 0..100
     reason: str
     method: str
@@ -61,10 +66,15 @@ class Verdict:
     trail: tuple[dict[str, str], ...] = ()
     truncated: bool = False
     ai_generated: dict | None = None
+    content_type: str = "news_report"
+    content_confidence: float = 0.0
+    claims: tuple[dict, ...] = ()
+    decision: dict | None = None
+    conflict: bool = False
 
     @property
     def is_error(self) -> bool:
-        return self.label not in {"Fake", "Real"}
+        return self.label not in {"Fake", "Real", "Satire"}
 
     def to_dict(self) -> dict:
         return {
@@ -76,6 +86,11 @@ class Verdict:
             "trail": list(self.trail),
             "truncated": self.truncated,
             "ai_generated": self.ai_generated,
+            "content_type": self.content_type,
+            "content_confidence": self.content_confidence,
+            "claims": list(self.claims),
+            "decision": self.decision,
+            "conflict": self.conflict,
         }
 
 
@@ -90,6 +105,8 @@ class Detector:
         legacy: SupportsPredict | None = None,
         web_checker: Callable[[str], WebResult | None] | None = None,
         ai_detector: AIDetector | None = None,
+        gatekeeper: SystemOneGatekeeper | None = None,
+        agent: System2Agent | None = None,
     ) -> None:
         self.settings = settings
         self.transformer = transformer
@@ -101,6 +118,27 @@ class Detector:
             self.ai_detector = HeuristicAIDetector()
         else:
             self.ai_detector = None
+
+        if gatekeeper is not None:
+            self.gatekeeper = gatekeeper
+        elif settings.enable_decision:
+            self.gatekeeper = SystemOneGatekeeper(settings)
+        else:
+            self.gatekeeper = None
+
+        if agent is not None:
+            self.agent = agent
+        elif settings.enable_agent:
+            # Default to a local open-source model through Ollama. Any
+            # OpenAI-compatible endpoint (including a paid BYOK one) also works.
+            endpoint = settings.agent_endpoint or "http://127.0.0.1:11434/v1"
+            self.agent = System2Agent(
+                endpoint,
+                model=settings.agent_model or "qwen3",
+                api_key=settings.agent_api_key,
+            )
+        else:
+            self.agent = None
 
     @classmethod
     def from_settings(cls, settings: Settings, base_dir=None) -> Detector:
@@ -149,10 +187,15 @@ class Detector:
 
         if self.ai_detector is None:
             status["ai"] = "off"
-        elif getattr(self.ai_detector, "transformer", None) is not None and not self.ai_detector.transformer.is_loaded:
+        elif (
+            getattr(self.ai_detector, "transformer", None) is not None
+            and not self.ai_detector.transformer.is_loaded
+        ):
             status["ai"] = "lazy"
         else:
             status["ai"] = "ready"
+        status["decision"] = self.gatekeeper.status() if self.gatekeeper else "off"
+        status["agent"] = "ready" if self.agent else "off"
         return status
 
     @staticmethod
@@ -198,18 +241,45 @@ class Detector:
         truncated = len(cleaned) > self.settings.max_content_chars
         content = cleaned[: self.settings.max_content_chars]
 
+        content_decision, decision_info, claims = self._run_decision(content, trail)
+
         # Runs on every input and stays separate from the Fake/Real verdict.
         ai = self._run_ai(content, trail)
 
+        meta = {
+            "content_type": content_decision.content_type if content_decision else "news_report",
+            "content_confidence": content_decision.confidence if content_decision else 0.0,
+            "claims": tuple(claim.to_dict() for claim in claims),
+            "decision": decision_info,
+        }
+
+        if content_decision is not None and content_decision.content_type == "satire_parody":
+            trail.append(TrailStep("web", "skipped", "satire guard: no truth search"))
+            return Verdict(
+                label="Satire",
+                confidence=round(min(0.95, max(0.5, content_decision.confidence)) * 100.0, 1),
+                reason=(
+                    "The text looks like satire or parody. Satire is not a factual claim, "
+                    "so the app does not label it Real or Fake."
+                ),
+                method="System 1 gatekeeper (satire check)",
+                trail=tuple(step.to_dict() for step in trail),
+                truncated=truncated,
+                ai_generated=ai,
+                **meta,
+            )
+
         web = self._run_web(content, trail)
         if web is not None:
-            return self._finish(web, trail, truncated, ai)
+            verdict = self._make_verdict(web, trail, truncated, ai, meta)
+            return self._maybe_escalate(verdict, content, trail, meta)
 
         model = self._run_model(content, trail)
         if model is not None:
-            return self._finish(model, trail, truncated, ai)
+            verdict = self._make_verdict(model, trail, truncated, ai, meta)
+            return self._maybe_escalate(verdict, content, trail, meta)
 
-        return Verdict(
+        base = Verdict(
             label="Unknown",
             confidence=0.0,
             reason=(
@@ -220,9 +290,54 @@ class Detector:
             trail=tuple(step.to_dict() for step in trail),
             truncated=truncated,
             ai_generated=ai,
+            **meta,
         )
+        return self._maybe_escalate(base, content, trail, meta)
 
     # -- stages ---------------------------------------------------------
+
+    def _run_decision(
+        self,
+        text: str,
+        trail: list[TrailStep],
+    ) -> tuple[ContentDecision | None, dict, list[Claim]]:
+        if self.gatekeeper is None:
+            trail.append(TrailStep("decision", "skipped", "System 1 gatekeeper disabled"))
+            claims = (
+                extract_claims(text, max_claims=self.settings.max_claims)
+                if self.settings.enable_claims
+                else []
+            )
+            return None, {"enabled": False}, claims
+
+        content = self.gatekeeper.classify_content(text)
+        try:
+            checkworthy, worth_score, claims = self.gatekeeper.checkworthy(
+                text, max_claims=self.settings.max_claims
+            )
+        except Exception as exc:  # noqa: BLE001 - gatekeeper must not stop the run
+            logger.info("Check-worthiness failed: %s", exc)
+            checkworthy, worth_score, claims = True, 0.0, []
+        trail.append(
+            TrailStep(
+                "decision",
+                "info",
+                f"{content.content_type} ({round(content.confidence * 100)}%); "
+                f"check-worthy={checkworthy} ({round(worth_score, 2)}); "
+                f"claims={len(claims)}",
+            )
+        )
+        info = {
+            "enabled": True,
+            "method": content.method,
+            "content_type": content.content_type,
+            "content_confidence": round(content.confidence, 3),
+            "signals": list(content.signals),
+            "checkworthy": checkworthy,
+            "check_worthiness": round(worth_score, 3),
+            "claims": [claim.to_dict() for claim in claims],
+        }
+        return content, info, list(claims)
 
     def _run_ai(self, text: str, trail: list[TrailStep]) -> dict | None:
         if self.ai_detector is None:
@@ -236,11 +351,13 @@ class Detector:
             trail.append(TrailStep("ai", "error", str(exc)))
             return None
 
+        span_pct = round(getattr(result, "ai_span_ratio", 0.0) * 100.0)
         trail.append(
             TrailStep(
                 "ai",
                 "info",
-                f"{result.label} (AI likelihood {result.ai_probability}%, {result.method})",
+                f"{result.label} (AI likelihood {result.ai_probability}%, "
+                f"{span_pct}% of sentences flagged, {result.method})",
             )
         )
         return result.to_dict()
@@ -261,8 +378,13 @@ class Detector:
             trail.append(TrailStep("web", "miss", "no matching coverage found"))
             return None
 
+        conflict = " (sources conflict)" if getattr(result, "conflict", False) else ""
         trail.append(
-            TrailStep("web", "hit", f"{len(result.evidence)} supporting pages")
+            TrailStep(
+                "web",
+                "hit",
+                f"{len(result.evidence)} evidence pages{conflict}",
+            )
         )
         return Verdict(
             label=result.label,
@@ -270,6 +392,7 @@ class Detector:
             reason=result.reason,
             method=WEB_REASON,
             evidence=tuple(item.to_dict() for item in result.evidence),
+            conflict=getattr(result, "conflict", False),
         )
 
     def _run_model(self, text: str, trail: list[TrailStep]) -> Verdict | None:
@@ -307,12 +430,13 @@ class Detector:
 
         return None
 
-    @staticmethod
-    def _finish(
+    def _make_verdict(
+        self,
         result: Verdict,
         trail: list[TrailStep],
         truncated: bool,
-        ai: dict | None = None,
+        ai: dict | None,
+        meta: dict,
     ) -> Verdict:
         return Verdict(
             label=result.label,
@@ -323,4 +447,76 @@ class Detector:
             trail=tuple(step.to_dict() for step in trail),
             truncated=truncated,
             ai_generated=ai,
+            conflict=result.conflict,
+            **meta,
+        )
+
+    def _maybe_escalate(
+        self,
+        verdict: Verdict,
+        text: str,
+        trail: list[TrailStep],
+        meta: dict,
+    ) -> Verdict:
+        if self.agent is None:
+            return self._refresh_trail(verdict, trail)
+        payload = verdict.to_dict()
+        conflict = verdict.conflict or bool(
+            verdict.evidence
+            and any(item.get("stance") == "contradicts" for item in verdict.evidence)
+            and any(item.get("stance") == "supports" for item in verdict.evidence)
+        )
+        if not needs_escalation(payload, self.settings, conflict=conflict):
+            return self._refresh_trail(verdict, trail)
+        result = self.agent.analyze(
+            text,
+            payload,
+            evidence=list(verdict.evidence),
+            claims=list(verdict.claims),
+        )
+        if not result:
+            trail.append(TrailStep("agent", "miss", "no usable answer"))
+            return self._refresh_trail(verdict, trail)
+        if result["label"] in {"Fake", "Real"}:
+            trail.append(
+                TrailStep(
+                    "agent",
+                    "hit",
+                    f"{result['label']} at {result['confidence']}%",
+                )
+            )
+            return Verdict(
+                label=result["label"],
+                confidence=result["confidence"],
+                reason=result.get("reason") or verdict.reason,
+                method=result.get("method") or "System 2 agent",
+                evidence=verdict.evidence,
+                trail=tuple(step.to_dict() for step in trail),
+                truncated=verdict.truncated,
+                ai_generated=verdict.ai_generated,
+                conflict=verdict.conflict,
+                **meta,
+            )
+        trail.append(
+            TrailStep("agent", "info", f"{result['label']} at {result['confidence']}%")
+        )
+        return self._refresh_trail(verdict, trail)
+
+    @staticmethod
+    def _refresh_trail(verdict: Verdict, trail: list[TrailStep]) -> Verdict:
+        """Return the verdict with the latest trail, including agent steps."""
+        return Verdict(
+            label=verdict.label,
+            confidence=verdict.confidence,
+            reason=verdict.reason,
+            method=verdict.method,
+            evidence=verdict.evidence,
+            trail=tuple(step.to_dict() for step in trail),
+            truncated=verdict.truncated,
+            ai_generated=verdict.ai_generated,
+            content_type=verdict.content_type,
+            content_confidence=verdict.content_confidence,
+            claims=verdict.claims,
+            decision=verdict.decision,
+            conflict=verdict.conflict,
         )

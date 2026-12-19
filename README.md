@@ -32,6 +32,7 @@ Both screenshots come from a real run of this code: a BBC News article was scrap
 - [Why this project](#why-this-project)
 - [How it works](#how-it-works)
 - [AI-generated text check](#ai-generated-text-check)
+- [Platform layer](#platform-layer)
 - [A verified run](#a-verified-run)
 - [Benchmark](#benchmark)
 - [Quick start](#quick-start)
@@ -109,6 +110,54 @@ FND_AI_MODEL=Hello-SimpleAI/chatgpt-detector-roberta
 ```
 
 **Be careful with this output.** AI-text detectors have false positives, especially on edited text, short text and text written by non-native English speakers. The heuristic is only a weak style signal. Treat it as a hint, not proof. See [Limitations](#limitations).
+
+## Platform layer
+
+This release adds a claim-level and provenance layer for newsroom and investigator work. Full setup notes are in [`docs/PLATFORM.md`](docs/PLATFORM.md).
+
+Every feature has a free, keyless, open-source default. Paid or hosted models are optional bring-your-own-key (BYOK). You do not need any paid subscription.
+
+| Feature | What it does | Default |
+| --- | --- | --- |
+| Claim extraction (`fnd/claims.py`) | Splits text into check-worthy sentences and builds one search query per claim | On |
+| System 1 gatekeeper (`fnd/decision.py`) | Classifies content type (news, satire, opinion, rumour, press release), check-worthiness and evidence stance | On (local heuristic); optional open-source Laya/Kev or BYOK HTTP endpoint |
+| Debunk-aware web check (`fnd/web_check.py`) | Searches claims and treats a correction or debunk as contradiction instead of support | On |
+| Satire routing | Satire is labelled `Satire`, not forced into `Real` or `Fake` | On |
+| Partial AI-text scoring | Adds `ai_span_ratio` and `flagged_spans` to the separate AI-text result | On |
+| Provenance (`fnd/provenance.py`) | SHA-256, EXIF/XMP, perceptual hash, C2PA, domain/TLS, keyless fact-check search, open reference lookups and Wayback | Hashes/metadata on; keyless fact-check search on; C2PA optional |
+| Media analysis (`fnd/media.py`) | Image, video and audio hashes, metadata, C2PA and optional detector regions/timestamps | On; ML detector optional |
+| Audit bundles (`fnd/audit.py`) | Hash and optional HMAC signature per check, SQLite/PostgreSQL storage, JSON export, `/api/audit/<id>` | On; secret and storage optional |
+| API protection (`fnd/security.py`) | API keys and fixed-window rate limits, memory or Redis | Open by default |
+| System 2 escalation (`fnd/agent.py`) | Second opinion only when confidence is uncertain or sources conflict (local Ollama by default, any OpenAI-compatible endpoint optional) | Off |
+| Browser extension (`extension/`) | Manifest V3 popup that sends the current page text to `/api/predict` | Load unpacked |
+
+Quick optional setup:
+
+```bash
+pip install -r requirements-platform.txt
+
+export FND_API_KEYS="change-me"                 # require X-API-Key on /api/*
+export FND_RATE_LIMIT_PER_MINUTE=60
+export FND_AUDIT_SECRET="long-random-string"    # sign audit bundles
+export FND_AUDIT_SQLITE_PATH="./data/audits.db"
+# Free keyless fact-check search is on by default. Optional BYOK:
+# export FND_FACT_CHECK_API_KEY="..."           # Google Fact Check Tools API
+# export FND_REDIS_URL=redis://127.0.0.1:6379/0
+# export FND_DATABASE_URL=postgresql://fnd:fnd@127.0.0.1:5432/fnd
+# export FND_DECISION_PROVIDER=kev              # local open-source Laya/Kev
+# export FND_DECISION_ENDPOINT=http://127.0.0.1:8000
+# Free local System 2 via Ollama:
+# export FND_ENABLE_AGENT=true
+# export FND_AGENT_ENDPOINT=http://127.0.0.1:11434/v1
+# export FND_AGENT_MODEL=qwen3
+# export FND_WEBHOOK_URL=http://127.0.0.1:8065/hooks/your-id
+```
+
+Upload a media file in the web UI, or use:
+
+```bash
+curl -s -X POST http://127.0.0.1:5000/api/analyze-media -F "file=@photo.jpg"
+```
 
 ## A verified run
 
@@ -252,6 +301,29 @@ Every setting is an environment variable with a safe default. Copy `.env.example
 | `FND_DEBUG` | `false` | Flask debug mode; keep off in production |
 | `FND_TRUSTED_SOURCES` | see `fnd/config.py` | Comma-separated list of trusted domains |
 | `FND_FACT_CHECKERS` | see `fnd/config.py` | Comma-separated list of fact-checkers |
+| `FND_ENABLE_CLAIMS` / `FND_MAX_CLAIMS` | `true` / `5` | Claim extraction and how many claims to keep |
+| `FND_ENABLE_DECISION` | `true` | System 1 gatekeeper (content type, check-worthiness, stance) |
+| `FND_DECISION_PROVIDER` | `heuristic` | `heuristic`, `laya`, `kev`, `jev` or `http` |
+| `FND_DECISION_ENDPOINT` | empty | HTTP endpoint for the decision provider |
+| `FND_DECISION_MODEL` / `FND_DECISION_API_KEY` | empty | Model name and optional BYOK key for a hosted provider |
+| `FND_ENABLE_PROVENANCE` | `true` | Hashes, metadata, domain and source provenance |
+| `FND_ENABLE_C2PA` | `true` | Inspect C2PA manifests when `c2pa-python` is installed |
+| `FND_FACT_CHECK_API_KEY` | empty | Optional BYOK Google Fact Check Tools API key; empty uses the free keyless search |
+| `FND_ENABLE_EXTERNAL_OSINT` | `false` | OpenAlex, Crossref and Wikidata lookups |
+| `FND_ENABLE_MEDIA_CHECK` | `true` | Media upload route and analysis |
+| `FND_MEDIA_IMAGE_MODEL` | empty | Optional Hugging Face image classifier |
+| `FND_MEDIA_DETECTOR_ENDPOINT` | empty | Optional HTTP media detector returning regions/timestamps |
+| `FND_MAX_MEDIA_BYTES` | `50000000` | Largest accepted media upload |
+| `FND_ENABLE_AGENT` | `false` | System 2 agent escalation |
+| `FND_AGENT_ENDPOINT` / `FND_AGENT_MODEL` / `FND_AGENT_API_KEY` | empty (`http://127.0.0.1:11434/v1` / `qwen3` when enabled) | OpenAI-compatible agent endpoint (Ollama default), model and optional BYOK key |
+| `FND_API_KEYS` | empty | Comma-separated API keys; empty means open API |
+| `FND_RATE_LIMIT_PER_MINUTE` | `60` | API requests per minute per key or IP; `0` disables |
+| `FND_TRUST_PROXY` | `false` | Read client IP from `X-Forwarded-For` behind a trusted proxy |
+| `FND_REDIS_URL` | empty | Shared web-check cache and rate limiter |
+| `FND_AUDIT_SECRET` | empty | HMAC secret for audit bundle signatures |
+| `FND_AUDIT_SQLITE_PATH` / `FND_DATABASE_URL` | empty | Audit storage (SQLite path or PostgreSQL URL) |
+| `FND_AUDIT_DIR` | empty | Write each audit bundle as a JSON file |
+| `FND_WEBHOOK_URL` / `FND_SLACK_WEBHOOK_URL` | empty | Post a short summary to any JSON webhook (self-hosted or hosted) |
 
 ## HTTP API
 
@@ -294,7 +366,11 @@ This sample comes from a real offline run (`FND_OFFLINE=true`, `FND_ENABLE_WEB_C
 
 Send `{"url": "https://..."}` instead of `text` to analyse a page.
 
-Status codes: `200` verdict returned, `422` bad input or unreadable URL, `413` body too large, `404` unknown route, `500` internal error.
+The response also includes `content_type`, `claims`, `decision`, `conflict`, `provenance` and the signed `audit` bundle. `ai_generated` now also has `ai_span_ratio` and `flagged_spans`. Use `POST /api/analyze-media` for image, video or audio files, and `GET /api/audit/<id>` to fetch a stored bundle. Full details: [`docs/PLATFORM.md`](docs/PLATFORM.md).
+
+With `FND_API_KEYS` set, `/api/*` requires `X-API-Key: <key>` or `Authorization: Bearer <key>`. Rate-limited responses return `429` with `X-RateLimit-*` and `Retry-After` headers.
+
+Status codes: `200` verdict returned, `401` bad or missing API key, `422` bad input or unreadable URL, `413` body too large, `429` rate limit, `404` unknown route, `503` media check disabled, `500` internal error.
 
 `GET /health` returns the state of each engine:
 
@@ -348,17 +424,27 @@ fnd/
   config.py             settings from environment variables
   text_utils.py         cleaning, similarity, sentence-aware truncation
   scraper.py            URL safety check and article extraction
-  web_check.py          trusted sources, fact-checkers, result cache
+  claims.py             claim extraction and check-worthiness scoring
+  decision.py           System 1 gatekeeper (heuristic or Laya/Kev/Jev HTTP)
+  web_check.py          claim-level trusted sources, fact-checkers, stance and cache
   transformer.py        RoBERTa stage, loaded on first use
   legacy.py             TF-IDF stage
-  ai_detect.py          separate AI-generated text check (classifier + offline heuristic)
+  ai_detect.py          separate AI-generated text check with span coverage
+  provenance.py         hashes, metadata, C2PA, domain/TLS and fact-check lookups
+  media.py              image, video and audio analysis with optional detectors
+  audit.py              signed audit bundles and SQLite/PostgreSQL storage
+  security.py           API keys and rate limiting
+  cache.py              memory or Redis TTL cache
+  agent.py              optional System 2 escalation
+  webhooks.py           optional generic/Slack webhook notification
   detector.py           pipeline, verdict object, engine status
   app.py                Flask app factory and routes
 templates/              index, result and error pages
 static/                 shared CSS and JavaScript
 benchmark/              50-item dataset, runner, raw results and REPORT.md
 scripts/                helper script for GitHub metadata and demo recording
-docs/                   screenshots, demo GIF, GitHub Pages demo and Colab notebook
+docs/                   screenshots, demo GIF, GitHub Pages demo, Colab notebook, PLATFORM.md
+extension/              Manifest V3 browser extension (load unpacked)
 .github/workflows/      CI, release and GHCR Docker publish workflows
 .devcontainer/          GitHub Codespaces dev environment
 SUPPORT.md              where to ask for help
@@ -386,12 +472,18 @@ pytest --cov=fnd    # coverage
 Be honest about what this tool cannot do:
 
 - **Domain, not truth.** The model was trained on one English dataset (`clmentbisaillon/fake-and-real-news-dataset`). It picks up style, not facts, and its accuracy on that dataset does not carry over to new domains, other languages or satire.
-- **The web check is keyword matching.** A trusted outlet writing about a false claim can look like support for it. Read the evidence links.
-- **Search quality is limited** by the search backend, rate limits and the wording of the first two sentences.
+- **Stance detection is still a heuristic by default.** Claim-level search and debunk cues reduce false support, but they are not a trained NLI model. Connect Laya, Kev, Jev or another provider for better stance accuracy, and read the evidence links.
+- **Search quality is limited** by the search backend, rate limits and the wording of each claim query.
+- **Provenance is optional and partial.** C2PA needs `c2pa-python`; domain age needs `python-whois`. Fact-check search is free and keyless by default; a Google Fact Check key is optional BYOK. A missing C2PA manifest is common and is not proof of manipulation.
+- **Media ML detection is not bundled.** The app ships deterministic hashes, metadata and C2PA. Configure a local image model or a remote detector for deepfake scores, regions and timestamps. Video and audio models are not included.
+- **System 2 agent is optional.** It runs a local open-source model through Ollama by default when enabled, or any OpenAI-compatible endpoint. It is off by default, can be wrong, and should not be treated as a source of truth.
+- **Audit bundles are only tamper-evident with a secret.** Without `FND_AUDIT_SECRET`, anyone can recompute the hash. Keep the secret on the server.
+- **API keys and rate limits are off by default** for local use. Turn them on before a public deployment.
+- **Benchmark numbers are from the previous release.** `benchmark/REPORT.md` predates claim-level verification and satire routing. Rerun `python benchmark/run_benchmark.py` to publish fresh numbers.
 - **AI-text check is a weak signal.** AI-text classifiers make false-positive and false-negative mistakes. In our own test, the classifier called a neutral, four-sentence news paragraph `AI-generated` with 94.8% likelihood. The offline heuristic is weaker still. A second AI tool can also polish human writing so the style looks generated. Do not use this label as proof of cheating or fraud.
 - **Benchmark is small.** The 50-item [benchmark](benchmark/REPORT.md) is for finding failure modes, not for claiming a general accuracy. Real items come from live RSS feeds on one day, and the TF-IDF fallback used only 6,000 training rows.
 - **Not a verdict.** Treat the output as a hint and a starting point for reading. Nothing here replaces a human fact-checker.
-- **Single process.** The result cache lives in memory, so two worker processes do not share it.
+- **Single process by default.** The result cache and rate limiter live in memory unless `FND_REDIS_URL` is set. Audit bundles live in memory unless `FND_AUDIT_SQLITE_PATH` or `FND_DATABASE_URL` is set.
 
 ## Roadmap
 
@@ -399,12 +491,18 @@ Ideas that would help most, roughly in order:
 
 - [x] Separate AI-generated text check with a classifier and an offline heuristic fallback
 - [x] 50-item public benchmark with a report of misses and confident errors
+- [x] Claim extraction and claim-level search queries
+- [x] Debunk-aware evidence stance and satire routing via System 1 gatekeeper
+- [x] Partial AI-text span coverage (`ai_span_ratio`, `flagged_spans`)
+- [x] Provenance hashes, metadata, C2PA hook, domain/TLS and fact-check lookup
+- [x] Media upload with deterministic provenance and optional detector output
+- [x] Signed audit bundles, SQLite/PostgreSQL storage and `/api/audit/<id>`
+- [x] API keys, rate limiting and shared Redis cache
+- [x] Manifest V3 browser extension scaffold and generic webhook (Slack compatible)
 - [ ] Grow the AI-text benchmark with real human/AI pairs and Indian-language examples
-- [ ] Add a claim-extraction step so the search uses the main claim, not the opening sentences
-- [ ] Cross-encoder re-ranking of the search results instead of `SequenceMatcher`
+- [ ] Cross-encoder/NLI re-ranking of search evidence (connect DeBERTa or a System 1 provider)
+- [ ] Built-in video/audio deepfake models and reverse-image search
 - [ ] More languages (mDeBERTa or XLM-R) and a language detector
-- [ ] Persist the result cache in Redis so several workers can share it
-- [ ] Rate limit `/api/predict` and add an API key option
 - [ ] Show the strongest tokens that moved the TF-IDF decision, as an explanation
 
 ## Contributing

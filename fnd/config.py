@@ -75,6 +75,14 @@ def _env_list(name: str, default: tuple[str, ...]) -> tuple[str, ...]:
     return items or default
 
 
+def _env_secret_list(name: str) -> tuple[str, ...]:
+    """Read a comma-separated list without changing letter case."""
+    raw = os.environ.get(name)
+    if not raw or not raw.strip():
+        return ()
+    return tuple(item.strip() for item in raw.split(",") if item.strip())
+
+
 @dataclass(frozen=True)
 class Settings:
     """Immutable settings object handed to every layer of the app."""
@@ -92,6 +100,7 @@ class Settings:
     max_content_chars: int = 20_000
     max_model_chars: int = 1_500
     max_upload_bytes: int = 2_000_000
+    max_media_bytes: int = 50_000_000
 
     url_timeout: float = 10.0
     web_result_count: int = 8
@@ -106,6 +115,52 @@ class Settings:
 
     trusted_sources: tuple[str, ...] = field(default=DEFAULT_TRUSTED_SOURCES)
     fact_checkers: tuple[str, ...] = field(default=DEFAULT_FACT_CHECKERS)
+
+    # Claim-level verification and System 1 gatekeeper.
+    enable_claims: bool = True
+    max_claims: int = 5
+    enable_decision: bool = True
+    decision_provider: str = "heuristic"  # heuristic | laya | kev | jev | http
+    decision_endpoint: str = ""
+    decision_model: str = ""
+    decision_api_key: str = ""
+    decision_timeout: float = 10.0
+
+    # Deterministic provenance and OSINT layer.
+    enable_provenance: bool = True
+    enable_c2pa: bool = True
+    # Free and keyless fact-check search is on by default. Setting
+    # FND_FACT_CHECK_API_KEY switches to the optional Google Fact Check API.
+    enable_fact_check_api: bool = True
+    fact_check_api_key: str = ""
+    enable_external_osint: bool = False
+    osint_timeout: float = 5.0
+    enable_media_check: bool = True
+    media_image_model: str = ""
+    media_detector_endpoint: str = ""
+    media_detector_api_key: str = ""
+
+    # Optional System 2 agent, used only when confidence is uncertain.
+    enable_agent: bool = False
+    agent_endpoint: str = ""
+    agent_model: str = ""
+    agent_api_key: str = ""
+    agent_uncertain_low: float = 0.35
+    agent_uncertain_high: float = 0.75
+
+    # API protection and shared state.
+    api_keys: tuple[str, ...] = ()
+    rate_limit_per_minute: int = 60
+    trust_proxy: bool = False
+    redis_url: str = ""
+
+    # Audit bundles and notifications.
+    audit_sqlite_path: str = ""
+    audit_dir: str = ""
+    audit_secret: str = ""
+    database_url: str = ""
+    webhook_url: str = ""
+    slack_webhook_url: str = ""
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -126,8 +181,10 @@ class Settings:
             max_content_chars=_env_int("FND_MAX_CONTENT_CHARS", 20_000, minimum=200),
             max_model_chars=_env_int("FND_MAX_MODEL_CHARS", 1_500, minimum=100),
             max_upload_bytes=_env_int("FND_MAX_UPLOAD_BYTES", 2_000_000, minimum=10_000),
+            max_media_bytes=_env_int("FND_MAX_MEDIA_BYTES", 50_000_000, minimum=10_000),
             url_timeout=_env_float("FND_URL_TIMEOUT", 10.0),
             web_result_count=_env_int("FND_WEB_RESULT_COUNT", 8, minimum=1),
+            web_min_similarity=_env_float("FND_WEB_MIN_SIMILARITY", 0.25, minimum=0.0),
             cache_ttl_seconds=_env_int("FND_CACHE_TTL", 900, minimum=0),
             allow_private_urls=_env_bool("FND_ALLOW_PRIVATE_URLS", False),
             host=_env_str("FND_HOST", "127.0.0.1"),
@@ -135,9 +192,48 @@ class Settings:
             debug=_env_bool("FND_DEBUG", False),
             trusted_sources=_env_list("FND_TRUSTED_SOURCES", DEFAULT_TRUSTED_SOURCES),
             fact_checkers=_env_list("FND_FACT_CHECKERS", DEFAULT_FACT_CHECKERS),
+            enable_claims=_env_bool("FND_ENABLE_CLAIMS", True),
+            max_claims=_env_int("FND_MAX_CLAIMS", 5, minimum=1),
+            enable_decision=_env_bool("FND_ENABLE_DECISION", True),
+            decision_provider=_env_str("FND_DECISION_PROVIDER", "heuristic").lower(),
+            decision_endpoint=_env_str("FND_DECISION_ENDPOINT", ""),
+            decision_model=_env_str("FND_DECISION_MODEL", ""),
+            decision_api_key=_env_str("FND_DECISION_API_KEY", ""),
+            decision_timeout=_env_float("FND_DECISION_TIMEOUT", 10.0, minimum=0.5),
+            enable_provenance=_env_bool("FND_ENABLE_PROVENANCE", True),
+            enable_c2pa=_env_bool("FND_ENABLE_C2PA", True),
+            enable_fact_check_api=_env_bool("FND_ENABLE_FACT_CHECK_API", True),
+            fact_check_api_key=_env_str("FND_FACT_CHECK_API_KEY", ""),
+            enable_external_osint=_env_bool("FND_ENABLE_EXTERNAL_OSINT", False),
+            osint_timeout=_env_float("FND_OSINT_TIMEOUT", 5.0, minimum=0.5),
+            enable_media_check=_env_bool("FND_ENABLE_MEDIA_CHECK", True),
+            media_image_model=_env_str("FND_MEDIA_IMAGE_MODEL", ""),
+            media_detector_endpoint=_env_str("FND_MEDIA_DETECTOR_ENDPOINT", ""),
+            media_detector_api_key=_env_str("FND_MEDIA_DETECTOR_API_KEY", ""),
+            enable_agent=_env_bool("FND_ENABLE_AGENT", False),
+            agent_endpoint=_env_str("FND_AGENT_ENDPOINT", ""),
+            agent_model=_env_str("FND_AGENT_MODEL", ""),
+            agent_api_key=_env_str("FND_AGENT_API_KEY", ""),
+            agent_uncertain_low=_env_float("FND_AGENT_UNCERTAIN_LOW", 0.35, minimum=0.0),
+            agent_uncertain_high=_env_float("FND_AGENT_UNCERTAIN_HIGH", 0.75, minimum=0.0),
+            api_keys=_env_secret_list("FND_API_KEYS"),
+            rate_limit_per_minute=_env_int("FND_RATE_LIMIT_PER_MINUTE", 60, minimum=0),
+            trust_proxy=_env_bool("FND_TRUST_PROXY", False),
+            redis_url=_env_str("FND_REDIS_URL", ""),
+            audit_sqlite_path=_env_str("FND_AUDIT_SQLITE_PATH", ""),
+            audit_dir=_env_str("FND_AUDIT_DIR", ""),
+            audit_secret=_env_str("FND_AUDIT_SECRET", ""),
+            database_url=_env_str("FND_DATABASE_URL", ""),
+            webhook_url=_env_str("FND_WEBHOOK_URL", ""),
+            slack_webhook_url=_env_str("FND_SLACK_WEBHOOK_URL", ""),
         )
 
     @property
     def web_enabled(self) -> bool:
         """True when live verification may run."""
         return self.enable_web_check and not self.offline
+
+    @property
+    def api_auth_enabled(self) -> bool:
+        """True when API clients must send one of the configured keys."""
+        return bool(self.api_keys)

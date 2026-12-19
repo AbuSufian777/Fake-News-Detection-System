@@ -6,6 +6,20 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Added
 
+- Claim extraction and check-worthiness scoring (`fnd/claims.py`). The web check now searches individual claims instead of only the first two sentences.
+- System 1 gatekeeper (`fnd/decision.py`): content type (`news_report`, `satire_parody`, `opinion`, `rumor_forward`, `press_release`), check-worthiness and evidence stance (`supports`, `refutes_debunks`, `mentions_only`, `unrelated`). Default local heuristic; optional Laya, Kev, Jev or compatible HTTP provider.
+- Satire routing: satire pieces return `Satire` instead of being forced into `Real` or `Fake`.
+- Debunk-aware web verification: corrections and debunks from fact-checkers or trusted outlets now count as contradiction, not support.
+- Partial AI-text scoring with `ai_span_ratio` and `flagged_spans` in `fnd/ai_detect.py`.
+- Provenance and OSINT layer (`fnd/provenance.py`): SHA-256, EXIF/XMP, perceptual hash, C2PA Content Credentials, domain/TLS, keyless fact-check search via `ddgs`, and optional OpenAlex/Crossref/Wikidata/Wikipedia/GDELT/Wayback lookups. Google Fact Check Tools API is now optional BYOK only.
+- Free and open-source first defaults: keyless fact-check lookup, generic webhook (self-hosted Mattermost/Rocket.Chat compatible), and Ollama as the default System 2 agent endpoint. Paid or hosted models are optional bring-your-own-key.
+- Multimodal media analysis (`fnd/media.py`) and routes `/analyze-media` and `/api/analyze-media` for image, video and audio files, with optional local image classifier or remote detector regions/timestamps.
+- Signed audit bundles (`fnd/audit.py`) with record hash, optional HMAC-SHA256 signature, SQLite/PostgreSQL storage, JSON export and `GET /api/audit/<id>`.
+- API keys (`FND_API_KEYS`), rate limiting (`FND_RATE_LIMIT_PER_MINUTE`) and shared Redis cache/limiter (`FND_REDIS_URL`).
+- Optional System 2 agent escalation (`fnd/agent.py`) for uncertain results or conflicting evidence.
+- Optional webhook summary (`fnd/webhooks.py`), with `FND_WEBHOOK_URL` for any JSON webhook and `FND_SLACK_WEBHOOK_URL` as an alias.
+- Manifest V3 browser extension scaffold in `extension/`.
+- `requirements-platform.txt`, `make install-platform`, `docs/PLATFORM.md` and expanded configuration/API docs.
 - Release workflow (`.github/workflows/release.yml`) that creates a GitHub Release on `v*` tags or on manual run, including a `v0.1` default tag.
 - GitHub Codespaces dev container (`.devcontainer/devcontainer.json`) with test dependencies and port 5000 forwarded.
 - Dependabot configuration for pip, GitHub Actions and Docker updates.

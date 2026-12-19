@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Fake News Detection System",
+  "version": "2.1.0",
+  "description": "Send the current page text to your Fake News Detection System API.",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "host_permissions": ["http://127.0.0.1/*", "http://localhost/*", "https://*/*"],
+  "action": {
+    "default_title": "Check this page",
+    "default_popup": "popup.html"
+  }
+}

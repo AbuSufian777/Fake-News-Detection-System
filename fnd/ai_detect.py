@@ -37,6 +37,7 @@ MIN_HEURISTIC_CHARS = 100
 
 _WORD_RE = re.compile(r"[A-Za-z][A-Za-z'’-]*")
 _SENTENCE_SPLIT_RE = re.compile(r"[.!?]+(?:\s+|$)")
+_SENTENCE_SPAN_RE = re.compile(r"[^.!?]+(?:[.!?]+|$)")
 _CONTRACTION_RE = re.compile(
     r"\b\w+(?:'|’)t\b|\b(?:i'm|i've|i'll|i'd|you're|we're|they're|it's|that's|"
     r"there's|what's|let's|he's|she's)\b",
@@ -114,6 +115,8 @@ class AIResult:
     method: str
     reason: str
     signals: tuple[str, ...] = ()
+    ai_span_ratio: float = 0.0  # 0..1 share of sentences flagged as AI-style
+    flagged_spans: tuple[dict, ...] = ()
 
     def to_dict(self) -> dict:
         return {
@@ -122,6 +125,8 @@ class AIResult:
             "method": self.method,
             "reason": self.reason,
             "signals": list(self.signals),
+            "ai_span_ratio": self.ai_span_ratio,
+            "flagged_spans": list(self.flagged_spans),
         }
 
 
@@ -132,6 +137,67 @@ def _sigmoid(value: float) -> float:
 def _count_phrase(text: str, phrase: str) -> int:
     pattern = r"\b" + re.escape(phrase) + r"\b"
     return len(re.findall(pattern, text))
+
+
+def _sentence_ai_probability(sentence: str) -> float:
+    """Score one sentence with a small subset of the heuristic signals."""
+    words = _WORD_RE.findall(sentence)
+    if len(words) < 4:
+        return 50.0
+    lower = sentence.lower()
+    logit = -0.8
+    ai_hits = [marker for marker in _AI_MARKERS if _count_phrase(lower, marker)]
+    if ai_hits:
+        logit += min(2.2, 0.75 * len(ai_hits))
+    human_hits = [marker for marker in _HUMAN_MARKERS if _count_phrase(lower, marker)]
+    if human_hits:
+        logit -= min(1.5, 0.6 * len(human_hits))
+    if _CONTRACTION_RE.search(sentence):
+        logit -= 0.6
+    if "!" in sentence or _EMOJI_RE.search(sentence):
+        logit -= 0.7
+    capitals = sum(1 for word in words if len(word) >= 3 and word.isupper())
+    if capitals >= 2:
+        logit -= 0.6
+    if len(words) >= 24:
+        logit += 0.25
+    logit = max(-3.0, min(3.0, logit))
+    return round(min(97.0, max(3.0, _sigmoid(logit) * 100.0)), 1)
+
+
+def _score_spans(text: str) -> tuple[float, tuple[dict, ...]]:
+    """Score sliding two-sentence windows and report the flagged spans."""
+    spans: list[tuple[int, int, str]] = []
+    for match in _SENTENCE_SPAN_RE.finditer(text):
+        raw = match.group()
+        stripped = raw.strip()
+        if len(_WORD_RE.findall(stripped)) < 4 or len(stripped) < 20:
+            continue
+        leading = len(raw) - len(raw.lstrip())
+        start = match.start() + leading
+        spans.append((start, start + len(stripped), stripped))
+    if not spans:
+        return 0.0, ()
+
+    probabilities: list[float] = []
+    for index in range(len(spans)):
+        window = " ".join(item[2] for item in spans[index : index + 2])
+        probabilities.append(_sentence_ai_probability(window))
+
+    flagged: list[dict] = []
+    for index, (start, end, sentence) in enumerate(spans):
+        probability = probabilities[index]
+        if probability >= AI_THRESHOLD:
+            flagged.append(
+                {
+                    "text": sentence[:240],
+                    "start": start,
+                    "end": end,
+                    "ai_probability": probability,
+                }
+            )
+    ratio = round(len(flagged) / len(spans), 3)
+    return ratio, tuple(flagged[:20])
 
 
 class HeuristicAIDetector:
@@ -243,12 +309,15 @@ class HeuristicAIDetector:
 
         contributions.sort(key=lambda item: abs(item[0]), reverse=True)
         signals = tuple(message for _, message in contributions[:4])
+        span_ratio, flagged_spans = _score_spans(cleaned)
         return AIResult(
             label=label,
             ai_probability=probability,
             method=self.method,
             reason=reason,
             signals=signals,
+            ai_span_ratio=span_ratio,
+            flagged_spans=flagged_spans,
         )
 
 
@@ -394,5 +463,7 @@ class AIDetector:
                     method=f"AI text classifier ({self.transformer.model_name})",
                     reason=reason,
                     signals=heuristic_result.signals[:3],
+                    ai_span_ratio=heuristic_result.ai_span_ratio,
+                    flagged_spans=heuristic_result.flagged_spans,
                 )
         return self.heuristic.analyze(text)

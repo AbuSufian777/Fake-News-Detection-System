@@ -1,0 +1,231 @@
+from __future__ import annotations
+
+import io
+
+from helpers import FakeModel
+
+from fnd import audit, provenance, webhooks
+from fnd.ai_detect import HeuristicAIDetector
+from fnd.app import create_app
+from fnd.claims import check_worthiness, extract_claims
+from fnd.config import Settings
+from fnd.decision import SystemOneGatekeeper
+from fnd.detector import Detector
+from fnd.media import analyze_media
+from fnd.security import RateLimiter, extract_api_key, key_is_valid
+from fnd.web_check import WebChecker
+
+ARTICLE = (
+    "The ministry announced on Tuesday that free laptops will be given to every "
+    "student who shares the message with ten friends."
+)
+NEWS = (
+    "The city council approved the new budget on Monday after a long debate. "
+    "The plan includes funding for two new schools and a bus route."
+)
+SATIRE = (
+    "Government announces new Ministry of WhatsApp Forwards with dedicated Naukri quota. "
+    "The ministry will have 500 officials whose only job is to read forwarded messages."
+)
+AI_TEXT = (
+    "Artificial intelligence has transformed the modern landscape of journalism. "
+    "Furthermore, it is important to note that automated systems can process vast "
+    "amounts of information quickly. Moreover, these technologies enable organizations "
+    "to identify patterns in large datasets. In conclusion, the integration of AI into "
+    "media workflows represents a pivotal development that underscores the need for "
+    "comprehensive ethical guidelines."
+)
+
+
+def test_claims_are_extracted_and_scored():
+    claims = extract_claims(ARTICLE)
+    assert claims
+    assert claims[0].query
+    assert check_worthiness("Hi, please subscribe to our channel") < check_worthiness(ARTICLE)
+
+
+def test_gatekeeper_detects_satire_and_keeps_real_news_normal():
+    gatekeeper = SystemOneGatekeeper(Settings())
+    satire = gatekeeper.classify_content(SATIRE)
+    news = gatekeeper.classify_content(
+        "The city council approved the new budget on Monday after a long debate."
+    )
+    assert satire.content_type == "satire_parody"
+    assert news.content_type == "news_report"
+
+
+def test_satire_is_not_forced_into_real_or_fake():
+    settings = Settings(enable_web_check=False)
+    detector = Detector(settings, transformer=FakeModel("Fake", 99.0))
+    verdict = detector.analyze(SATIRE)
+    assert verdict.label == "Satire"
+    assert verdict.is_error is False
+    assert verdict.content_type == "satire_parody"
+
+
+def test_debunk_from_trusted_outlet_flips_to_fake():
+    checker = WebChecker(
+        Settings(cache_ttl_seconds=0),
+        search=lambda _query, _limit: [
+            {
+                "href": "https://www.reuters.com/technology/free-laptop-offer-false",
+                "title": ARTICLE,
+                "body": "The offer is false and has been debunked by officials.",
+            }
+        ],
+    )
+    result = checker.check(ARTICLE)
+    assert result is not None
+    assert result.label == "Fake"
+    assert result.evidence[0].stance == "contradicts"
+
+
+def test_ai_result_reports_span_coverage():
+    result = HeuristicAIDetector().analyze(AI_TEXT)
+    payload = result.to_dict()
+    assert 0.0 <= payload["ai_span_ratio"] <= 1.0
+    assert payload["ai_span_ratio"] > 0
+    assert payload["flagged_spans"]
+
+
+def test_audit_record_hash_signature_and_store(tmp_path):
+    settings = Settings(audit_secret="test-secret")
+    record = audit.build_audit_record(
+        verdict={"label": "Real", "confidence": 90.0, "reason": "ok"},
+        input_info=audit.input_summary(text=ARTICLE),
+        settings=settings,
+    )
+    assert audit.verify_audit(record, "test-secret")
+    assert audit.verify_audit(record, "wrong-secret") is False
+    tampered = dict(record)
+    tampered["created_at"] = "2000-01-01T00:00:00Z"
+    assert audit.verify_audit(tampered, "test-secret") is False
+
+    store = audit.AuditStore(str(tmp_path / "audits.db"))
+    store.save(record)
+    assert store.get(record["id"])["record_hash"] == record["record_hash"]
+    exported = audit.export_audit_file(record, str(tmp_path / "exports"))
+    assert exported.endswith(".json")
+
+
+def test_api_key_and_rate_limit_headers():
+    assert extract_api_key({"Authorization": "Bearer abc"}) == "abc"
+    assert extract_api_key({"X-API-Key": "xyz"}) == "xyz"
+    assert key_is_valid("abc", ("abc", "def"))
+    assert key_is_valid("bad", ("abc",)) is False
+
+    limiter = RateLimiter(2)
+    assert limiter.check("client").allowed
+    assert limiter.check("client").allowed
+    third = limiter.check("client")
+    assert third.allowed is False
+    assert third.remaining == 0
+
+
+def test_api_protection_and_audit_endpoint():
+    settings = Settings(
+        enable_web_check=False,
+        api_keys=("secret-key",),
+        rate_limit_per_minute=3,
+    )
+    app = create_app(settings, detector=Detector(settings, transformer=FakeModel("Real", 90.0)))
+    app.config.update(TESTING=True)
+    client = app.test_client()
+
+    assert client.post("/api/predict", json={"text": NEWS}).status_code == 401
+    headers = {"X-API-Key": "secret-key"}
+    first = client.post("/api/predict", json={"text": NEWS}, headers=headers)
+    assert first.status_code == 200
+    payload = first.get_json()
+    assert payload["content_type"] == "news_report"
+    assert payload["audit"]["record_hash"]
+    assert "X-RateLimit-Remaining" in first.headers
+
+    record_id = payload["audit"]["id"]
+    audit_response = client.get(f"/api/audit/{record_id}", headers=headers)
+    assert audit_response.status_code == 200
+    assert audit_response.get_json()["valid"] is True
+
+    second = client.post("/api/predict", json={"text": NEWS}, headers=headers)
+    assert second.status_code == 200
+    third = client.post("/api/predict", json={"text": NEWS}, headers=headers)
+    assert third.status_code == 429
+
+
+def test_media_analysis_reports_hashes_and_audit():
+    png = b"\x89PNG\r\n\x1a\n" + b"not-a-real-image-but-valid-header"
+    result = analyze_media("sample.png", png, content_type="image/png", settings=Settings())
+    assert result["media_type"] == "image"
+    assert len(result["sha256"]) == 64
+    assert result["c2pa"]["checked"] in {True, False}
+    assert result["findings"]
+
+    settings = Settings(enable_web_check=False, enable_ai_check=False)
+    app = create_app(settings, detector=Detector(settings, transformer=FakeModel()))
+    app.config.update(TESTING=True)
+    client = app.test_client()
+    response = client.post(
+        "/api/analyze-media",
+        data={"file": (io.BytesIO(png), "sample.png")},
+        content_type="multipart/form-data",
+    )
+    assert response.status_code == 200
+    payload = response.get_json()
+    assert payload["sha256"]
+    assert payload["audit"]["id"]
+
+
+def test_media_endpoint_rejects_empty_payload():
+    settings = Settings(enable_web_check=False, enable_ai_check=False)
+    app = create_app(settings, detector=Detector(settings, transformer=FakeModel()))
+    app.config.update(TESTING=True)
+    response = app.test_client().post("/api/analyze-media", json={})
+    assert response.status_code == 422
+
+
+def test_fact_check_lookup_is_keyless_by_default(monkeypatch):
+    import sys
+    import types
+
+    class FakeDDGS:
+        def text(self, _query, max_results=8):
+            return [
+                {
+                    "href": "https://www.snopes.com/fact-check/free-laptops",
+                    "title": "Free laptop offer is false",
+                    "body": "Officials debunked the viral message.",
+                },
+                {
+                    "href": "https://example.com/blog",
+                    "title": "Unrelated blog",
+                    "body": "No rating here.",
+                },
+            ]
+
+    module = types.ModuleType("ddgs")
+    module.DDGS = FakeDDGS
+    monkeypatch.setitem(sys.modules, "ddgs", module)
+
+    result = provenance.fact_check_lookup("free laptops for every student")
+    assert result["source"] == "ddgs"
+    assert result["results"]
+    assert result["results"][0]["publisher"] == "snopes.com"
+    assert result["results"][0]["rating"].lower() == "false"
+
+
+def test_generic_webhook_works_without_slack(monkeypatch):
+    sent = {}
+
+    class FakeResponse:
+        def raise_for_status(self):
+            return None
+
+    def fake_post(url, json=None, timeout=None):
+        sent.update(url=url, json=json, timeout=timeout)
+        return FakeResponse()
+
+    monkeypatch.setattr("requests.post", fake_post)
+    settings = Settings(webhook_url="http://127.0.0.1:8065/hooks/abc", slack_webhook_url="")
+    assert webhooks.notify_verdict(settings, {"label": "Real", "confidence": 90.0}) is True
+    assert sent["url"].startswith("http://127.0.0.1:8065")
+    assert sent["json"]["text"] == sent["json"]["content"]

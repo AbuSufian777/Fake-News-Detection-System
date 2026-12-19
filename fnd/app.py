@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import os
 from pathlib import Path
 
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, g, jsonify, render_template, request
 
-from . import __version__
+from . import __version__, audit, media, provenance, security, webhooks
 from .config import Settings
 from .detector import Detector
 from .scraper import scrape_url
@@ -46,14 +47,61 @@ def create_app(
         static_folder=str(root / "static"),
     )
     app.config.update(
-        MAX_CONTENT_LENGTH=settings.max_upload_bytes,
+        MAX_CONTENT_LENGTH=max(settings.max_upload_bytes, settings.max_media_bytes),
         JSON_SORT_KEYS=False,
         SETTINGS=settings,
     )
 
     engine = detector or Detector.from_settings(settings, base_dir=root)
+    audit_store = audit.build_audit_store(settings)
+    rate_limiter = security.RateLimiter(
+        settings.rate_limit_per_minute, redis_url=settings.redis_url
+    )
     app.extensions["detector"] = engine
     app.extensions["settings"] = settings
+    app.extensions["audit_store"] = audit_store
+    app.extensions["rate_limiter"] = rate_limiter
+
+    @app.before_request
+    def protect_api():
+        if not request.path.startswith("/api/"):
+            return None
+        if request.method == "OPTIONS":
+            return None
+        if settings.api_auth_enabled:
+            provided = security.extract_api_key(request.headers)
+            if not security.key_is_valid(provided, settings.api_keys):
+                return (
+                    jsonify({"error": "invalid or missing API key; use X-API-Key"}),
+                    401,
+                    {"WWW-Authenticate": "Bearer"},
+                )
+        if rate_limiter.enabled:
+            if settings.trust_proxy:
+                forwarded = request.headers.get("X-Forwarded-For", "")
+                identifier = forwarded.split(",")[0].strip() or request.remote_addr or "unknown"
+            else:
+                identifier = request.remote_addr or "unknown"
+            provided = security.extract_api_key(request.headers)
+            if provided:
+                identifier = "key:" + hashlib.sha256(provided.encode("utf-8")).hexdigest()[:16]
+            result = rate_limiter.check(identifier)
+            g.rate_limit_headers = result.headers()
+            if not result.allowed:
+                response = jsonify({"error": "rate limit exceeded; try again later"})
+                response.status_code = 429
+                response.headers.update(result.headers())
+                response.headers["Retry-After"] = str(result.reset_seconds)
+                return response
+        return None
+
+    @app.after_request
+    def add_rate_headers(response):
+        headers = getattr(g, "rate_limit_headers", None)
+        if headers:
+            for key, value in headers.items():
+                response.headers.setdefault(key, value)
+        return response
 
     def _engines() -> dict[str, str]:
         return engine.engine_status()
@@ -65,11 +113,11 @@ def create_app(
     @app.get("/health")
     def health():
         engines = _engines()
-        # The AI-text check is auxiliary. It cannot give a Real/Fake verdict.
+        # The AI-text, decision and provenance layers are auxiliary. They do
+        # not count as a Real/Fake engine for readiness.
         ready = any(
-            value == "ready"
-            for name, value in engines.items()
-            if name != "ai"
+            engines.get(name) == "ready"
+            for name in ("web", "transformer", "legacy")
         )
         return (
             jsonify(
@@ -78,6 +126,15 @@ def create_app(
                     "version": __version__,
                     "offline_mode": settings.offline,
                     "engines": engines,
+                    "platform": {
+                        "api_keys": settings.api_auth_enabled,
+                        "rate_limit_per_minute": settings.rate_limit_per_minute,
+                        "redis_cache": bool(settings.redis_url),
+                        "audit_store": audit_store.persistent,
+                        "media_check": settings.enable_media_check,
+                        "provenance": settings.enable_provenance,
+                        "agent": bool(engine.agent),
+                    },
                 }
             ),
             200 if ready else 503,
@@ -85,11 +142,27 @@ def create_app(
 
     @app.post("/predict")
     def predict():
-        return _handle(engine, settings, json_response=False)
+        return _handle(engine, settings, audit_store, json_response=False)
 
     @app.post("/api/predict")
     def api_predict():
-        return _handle(engine, settings, json_response=True)
+        return _handle(engine, settings, audit_store, json_response=True)
+
+    @app.post("/analyze-media")
+    def analyze_media_page():
+        return _handle_media(engine, settings, audit_store, json_response=False)
+
+    @app.post("/api/analyze-media")
+    def api_analyze_media():
+        return _handle_media(engine, settings, audit_store, json_response=True)
+
+    @app.get("/api/audit/<record_id>")
+    def api_audit(record_id: str):
+        record = audit_store.get(record_id)
+        if record is None:
+            return jsonify({"error": "audit record not found"}), 404
+        valid = audit.verify_audit(record, settings.audit_secret)
+        return jsonify({"valid": valid, "record": record}), 200
 
     @app.errorhandler(404)
     def not_found(_error):
@@ -99,7 +172,7 @@ def create_app(
 
     @app.errorhandler(413)
     def too_large(_error):
-        message = "The submitted text is too long. Paste a shorter article."
+        message = "The submitted content is too large. Use a smaller input or raise the limit."
         if request.path.startswith("/api/"):
             return jsonify({"error": message}), 413
         return render_template("error.html", code=413, message=message), 413
@@ -119,8 +192,69 @@ def create_app(
     return app
 
 
-def _handle(detector: Detector, settings: Settings, *, json_response: bool):
+def _save_audit(
+    store: audit.AuditStore,
+    settings: Settings,
+    *,
+    verdict: dict,
+    input_info: dict,
+    record_provenance: dict | None = None,
+    media_report: dict | None = None,
+    decision: dict | None = None,
+    claims: list | None = None,
+) -> dict:
+    record = audit.build_audit_record(
+        verdict=verdict,
+        input_info=input_info,
+        provenance=record_provenance,
+        media=media_report,
+        decision=decision,
+        claims=claims,
+        settings=settings,
+    )
+    try:
+        store.save(record)
+        if settings.audit_dir:
+            audit.export_audit_file(record, settings.audit_dir)
+    except Exception as exc:  # noqa: BLE001 - audit storage must not fail a check
+        logger.warning("Audit save failed: %s", exc)
+    return record
+
+
+def _error_response(message: str, *, json_response: bool, status: int = 422, method: str = "Input check"):
+    if json_response:
+        return jsonify({"error": message}), status
+    return (
+        render_template(
+            "prediction.html",
+            result="Error",
+            confidence=0,
+            reason=message,
+            method=method,
+            evidence=[],
+            trail=[],
+            truncated=False,
+            ai=None,
+        ),
+        status,
+    )
+
+
+def _handle(
+    detector: Detector,
+    settings: Settings,
+    store: audit.AuditStore,
+    *,
+    json_response: bool,
+):
     """Shared logic for the HTML form and the JSON API."""
+    content_length = request.content_length or 0
+    if content_length > settings.max_upload_bytes:
+        message = "The submitted text is too long. Paste a shorter article."
+        if json_response:
+            return jsonify({"error": message}), 413
+        return render_template("error.html", code=413, message=message), 413
+
     if json_response:
         payload = request.get_json(silent=True) or {}
         url_input = normalize_whitespace(str(payload.get("url", "")))
@@ -140,50 +274,50 @@ def _handle(detector: Detector, settings: Settings, *, json_response: bool):
             message = (
                 "Could not read that URL. Check that the link is public and reachable."
             )
-            if json_response:
-                return jsonify({"error": message}), 422
-            return (
-                render_template(
-                    "prediction.html",
-                    result="Error",
-                    confidence=0,
-                    reason=message,
-                    method="URL check",
-                    evidence=[],
-                    trail=[],
-                    truncated=False,
-                    ai=None,
-                ),
-                422,
-            )
+            return _error_response(message, json_response=json_response, method="URL check")
         content = article.full_text
     else:
         content = text_input
 
     if len(content) < 40:
-        message = "Add at least a few sentences of news text to analyse."
-        if json_response:
-            return jsonify({"error": message}), 422
-        return (
-            render_template(
-                "prediction.html",
-                result="Error",
-                confidence=0,
-                reason=message,
-                method="Input check",
-                evidence=[],
-                trail=[],
-                truncated=False,
-                ai=None,
-            ),
-            422,
+        return _error_response(
+            "Add at least a few sentences of news text to analyse.",
+            json_response=json_response,
         )
 
     verdict = detector.analyze(content)
+    verdict_dict = verdict.to_dict()
+
+    record_provenance: dict = {}
+    if settings.enable_provenance:
+        try:
+            record_provenance = provenance.provenance_report(
+                text=content,
+                url=url_input,
+                settings=settings,
+            )
+        except Exception as exc:  # noqa: BLE001 - provenance must not stop a check
+            logger.info("Provenance report failed: %s", exc)
+            record_provenance = {"error": str(exc)}
+
+    record = _save_audit(
+        store,
+        settings,
+        verdict=verdict_dict,
+        input_info=audit.input_summary(text=content, url=url_input),
+        record_provenance=record_provenance,
+        decision=verdict.decision,
+        claims=list(verdict.claims),
+    )
 
     if json_response:
-        return jsonify(verdict.to_dict()), 200 if not verdict.is_error else 422
+        payload = dict(verdict_dict)
+        payload["provenance"] = record_provenance
+        payload["audit"] = record
+        webhooks.notify_verdict(settings, verdict_dict)
+        return jsonify(payload), 200 if not verdict.is_error else 422
 
+    webhooks.notify_verdict(settings, verdict_dict)
     return render_template(
         "prediction.html",
         result=verdict.label,
@@ -194,4 +328,121 @@ def _handle(detector: Detector, settings: Settings, *, json_response: bool):
         trail=list(verdict.trail),
         truncated=verdict.truncated,
         ai=verdict.ai_generated,
+        content_type=verdict.content_type,
+        content_confidence=verdict.content_confidence,
+        claims=list(verdict.claims),
+        decision=verdict.decision,
+        provenance=record_provenance,
+        audit=record,
     )
+
+
+def _handle_media(
+    engine: Detector,
+    settings: Settings,
+    store: audit.AuditStore,
+    *,
+    json_response: bool,
+):
+    if not settings.enable_media_check:
+        message = "Media analysis is disabled."
+        if json_response:
+            return jsonify({"error": message}), 503
+        return render_template("error.html", code=503, message=message), 503
+
+    filename = ""
+    content_type = ""
+    data = b""
+    if request.files.get("file"):
+        upload = request.files["file"]
+        filename = upload.filename or "upload.bin"
+        content_type = upload.mimetype or ""
+        data = upload.read()
+    else:
+        payload = request.get_json(silent=True) or {}
+        filename = str(payload.get("filename", "upload.bin"))
+        content_type = str(payload.get("content_type", ""))
+        encoded = payload.get("data_base64") or payload.get("data") or ""
+        if encoded:
+            try:
+                result = media.analyze_media_base64(
+                    filename, str(encoded), content_type=content_type, settings=settings
+                )
+                return _finish_media(result, settings, store, json_response=json_response)
+            except media.MediaTooLarge as exc:
+                return _media_error(str(exc), json_response=json_response, status=413)
+            except ValueError as exc:
+                return _media_error(str(exc), json_response=json_response, status=422)
+
+    if not data:
+        return _media_error(
+            "Send a multipart file field named file, or JSON with filename and data_base64.",
+            json_response=json_response,
+            status=422,
+        )
+    if len(data) > settings.max_media_bytes:
+        return _media_error(
+            f"Media file is larger than the {settings.max_media_bytes} byte limit.",
+            json_response=json_response,
+            status=413,
+        )
+    try:
+        result = media.analyze_media(
+            filename, data, content_type=content_type, settings=settings
+        )
+    except media.MediaTooLarge as exc:
+        return _media_error(str(exc), json_response=json_response, status=413)
+    except ValueError as exc:
+        return _media_error(str(exc), json_response=json_response, status=422)
+    return _finish_media(result, settings, store, json_response=json_response)
+
+
+def _finish_media(
+    result: dict,
+    settings: Settings,
+    store: audit.AuditStore,
+    *,
+    json_response: bool,
+):
+    fake_verdict = {
+        "label": result.get("label", "Unknown"),
+        "confidence": result.get("ai_probability") or 0.0,
+        "reason": "; ".join(result.get("findings", [])[:4]),
+        "method": result.get("method", ""),
+        "evidence": [],
+        "trail": [
+            {
+                "stage": "media",
+                "status": "info",
+                "detail": result.get("method", ""),
+            }
+        ],
+        "truncated": False,
+        "ai_generated": None,
+        "content_type": result.get("media_type", "media"),
+    }
+    record = _save_audit(
+        store,
+        settings,
+        verdict=fake_verdict,
+        input_info=audit.input_summary(filename=result.get("filename", "")),
+        record_provenance={
+            "sha256": result.get("sha256"),
+            "metadata": result.get("metadata"),
+            "c2pa": result.get("c2pa"),
+            "phash": result.get("phash"),
+        },
+        media_report=result,
+    )
+    result = dict(result)
+    result["audit"] = record
+    webhooks.notify_verdict(settings, fake_verdict)
+    if json_response:
+        return jsonify(result), 200
+    return render_template("media_result.html", result=result, version=__version__), 200
+
+
+def _media_error(message: str, *, json_response: bool, status: int = 422):
+    if json_response:
+        return jsonify({"error": message}), status
+    return render_template("error.html", code=status, message=message), status

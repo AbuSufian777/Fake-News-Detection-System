@@ -1,8 +1,9 @@
-.PHONY: help install install-ml run dev test lint format check hooks train docker clean
+.PHONY: help install install-ml install-platform run dev test lint format check hooks train docker clean
 
 help:
 	@echo "install     Install the web app dependencies"
 	@echo "install-ml  Install the language model dependencies"
+	@echo "install-platform  Install optional C2PA, Redis, PostgreSQL and media packages"
 	@echo "run         Run the app on 127.0.0.1:5000"
 	@echo "dev         Run the app with reload on 127.0.0.1:5000"
 	@echo "test        Run the test suite"
@@ -19,6 +20,9 @@ install:
 
 install-ml:
 	python -m pip install -r requirements-ml.txt
+
+install-platform:
+	python -m pip install -r requirements-platform.txt
 
 run:
 	python app.py

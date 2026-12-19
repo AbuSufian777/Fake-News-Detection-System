@@ -1,0 +1,18 @@
+# Optional platform features. The app runs without these packages.
+# Install with: pip install -r requirements-platform.txt
+-r requirements.txt
+
+# C2PA Content Credentials verification
+c2pa-python>=0.5
+
+# Image metadata, EXIF and perceptual hash
+Pillow>=10.0
+
+# Shared result cache and rate limiter across workers
+redis>=5.0
+
+# PostgreSQL audit store (FND_DATABASE_URL)
+psycopg[binary]>=3.1
+
+# Optional domain registration lookup
+python-whois>=0.9

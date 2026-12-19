@@ -1,0 +1,360 @@
+# Platform guide: free, open-source claim verification, provenance and multimodal checks
+
+This guide covers the platform layer. The default install is free, open source and offline-safe. External models and services are optional.
+
+**Rule for this project:** every feature has a free, keyless default. Paid or hosted services are bring-your-own-key (BYOK) only. If you have a paid subscription, you can plug it in. You do not need one to use the app.
+
+## Paid or keyed item -> free open-source default
+
+| Need | Free open-source default (no key) | Optional BYOK / paid path |
+| --- | --- | --- |
+| Fact-check lookup | Keyless search of fact-checker sites with `ddgs` (`fnd/provenance.py`) | `FND_FACT_CHECK_API_KEY` (Google Fact Check Tools API) |
+| Science / reference context | OpenAlex, Crossref, Wikidata, Wikipedia and GDELT APIs | None needed |
+| Archived page history | Internet Archive Wayback Machine API | None needed |
+| System 1 content/stance gatekeeper | Local rule-based heuristic (`HeuristicSystemOne`) | Local open-source Laya/Kev, or hosted Jev/any HTTP endpoint |
+| System 2 second opinion | Local open-source model with Ollama (`qwen3`, `llama3.1` and others) | Any OpenAI-compatible endpoint with `FND_AGENT_API_KEY` |
+| Image/video/audio ML detector | Local open-source Hugging Face image model, or a self-hosted detector | Any hosted detector endpoint with optional key |
+| Auth, cache, queue, audit store | API keys you generate, in-memory cache, SQLite | Redis, PostgreSQL (both open source, self-hosted) |
+| Notifications | Generic webhook to self-hosted Mattermost/Rocket.Chat, or any URL that accepts JSON | Slack/other hosted webhook URL |
+| Media provenance | `c2pa-python`, Pillow, FFmpeg/ffprobe (all open source) | None needed |
+| Search | `ddgs` (DuckDuckGo, no key) | None needed |
+
+## What runs by default (no account, no token)
+
+| Layer | Module | What it does |
+| --- | --- | --- |
+| Claim extraction | `fnd/claims.py` | Splits text into sentences, scores check-worthiness, builds one search query per claim |
+| System 1 gatekeeper | `fnd/decision.py` | Content type (news, satire, opinion, rumour, press release), check-worthiness and evidence stance |
+| Claim-level web check | `fnd/web_check.py` | Searches top claims with `ddgs`; debunks count as contradiction, not support |
+| Partial AI-text scoring | `fnd/ai_detect.py` | Adds `ai_span_ratio` and `flagged_spans` for sentence windows |
+| Provenance / OSINT | `fnd/provenance.py` | SHA-256, EXIF/XMP, perceptual hash, C2PA, domain/TLS/WHOIS, keyless fact-check search, open reference lookups, Wayback |
+| Media analysis | `fnd/media.py` | Image, video and audio hashes, metadata, C2PA and optional open-source detector |
+| Audit bundles | `fnd/audit.py` | Hash, optional HMAC signature, SQLite or PostgreSQL storage, JSON export |
+| API protection | `fnd/security.py` | API keys and rate limiting, memory or Redis |
+| Browser extension | `extension/` | Manifest V3 popup that sends the current page text to `/api/predict` |
+
+Install the optional open-source platform packages:
+
+```bash
+pip install -r requirements-platform.txt
+```
+
+All packages in `requirements-platform.txt` and `requirements.txt` are open source. None of them needs a paid account.
+
+## Fact-check lookup (free, keyless by default)
+
+`provenance.fact_checks` searches known fact-checker domains with `ddgs` and reads the rating word (for example False, Hoax, Misleading) from the result title or snippet. No key is needed.
+
+```bash
+# Default: keyless search of fact-checker sites.
+# No environment variable is needed.
+```
+
+If you already have a Google Fact Check Tools API key, you can use it instead. This is BYOK and stays optional:
+
+```bash
+export FND_FACT_CHECK_API_KEY="your-key"
+```
+
+You can change the fact-checker domains with `FND_FACT_CHECKERS` (comma separated).
+
+## Open OSINT lookups
+
+These use free, keyless, open APIs:
+
+- **OpenAlex** and **Crossref** for science papers.
+- **Wikidata** and **Wikipedia** for encyclopedia context.
+- **GDELT** for recent news coverage.
+- **Internet Archive Wayback Machine** for saved copies of a URL.
+
+Turn on the slower lookups with:
+
+```bash
+export FND_ENABLE_EXTERNAL_OSINT=true
+```
+
+These calls are off by default because they add network delay. Results appear in `provenance.references` and `provenance.wayback`.
+
+## C2PA Content Credentials
+
+```bash
+pip install c2pa-python
+```
+
+`fnd/media.py` and `fnd/provenance.py` call `c2pa` when a file is uploaded. The report lists the active manifest, claim generator, signature info, `c2pa.actions`, `digitalSourceType` and `cawg.training-mining` assertions.
+
+Rules to remember:
+
+- A valid manifest shows who signed the file and what edits were recorded. It is not proof that the content is true.
+- A missing manifest is common. It is not proof of manipulation.
+- Signature trust depends on the certificate chain your verifier trusts.
+
+Run a quick check:
+
+```bash
+python -c "from fnd.provenance import inspect_c2pa; print(inspect_c2pa(path='docs/screenshot-home.png'))"
+```
+
+If `c2pa-python` is not installed, the report says so and the rest of the analysis still runs.
+
+## System 1 gatekeeper providers
+
+The default is a fast local heuristic. It needs no model download and no key.
+
+To use a local open-source model, run **Laya** or **Kev** (both Apache-2.0) and point the app at the endpoint. The JSON contract is:
+
+Request:
+
+```json
+{
+  "model": "laya-typed-decisions",
+  "question": "What type of content is this text?",
+  "choices": ["news_report", "satire_parody", "opinion", "rumor_forward", "press_release"],
+  "context": "The article text"
+}
+```
+
+Response: one JSON object with `choice`, `score` (0..1) and optional `noul` (yes probability, 0..1).
+
+Local open-source Laya example:
+
+```bash
+export FND_DECISION_PROVIDER=laya
+export FND_DECISION_ENDPOINT=http://127.0.0.1:8010/decide
+export FND_DECISION_MODEL=laya-typed-decisions
+```
+
+Local open-source Kev example (the client appends `/v1/systemone`):
+
+```bash
+export FND_DECISION_PROVIDER=kev
+export FND_DECISION_ENDPOINT=http://127.0.0.1:8000
+export FND_DECISION_MODEL=kev-small
+```
+
+Optional BYOK hosted provider example (only if you have a subscription):
+
+```bash
+export FND_DECISION_PROVIDER=jev
+export FND_DECISION_ENDPOINT="https://provider.example/v1/systemone"
+export FND_DECISION_MODEL=jev-1.14
+export FND_DECISION_API_KEY="your-key"
+```
+
+If the provider is down, times out or returns an unknown choice, the app logs the error and uses the local heuristic.
+
+To run Laya or Kev yourself, follow their own repository instructions. The app does not install them. Start the server or write a small FastAPI/Flask wrapper around the ONNX model that follows the JSON contract above. Non-Latin scripts need a multilingual checkpoint. The small English heuristic only checks English cues.
+
+## System 2 agent escalation (free local Ollama default)
+
+The agent is off by default. It runs only when the first-pass confidence is between `FND_AGENT_UNCERTAIN_LOW` and `FND_AGENT_UNCERTAIN_HIGH` (defaults 0.35 and 0.75), when no engine answered, or when evidence conflicts.
+
+The free default is a local open-source model through [Ollama](https://ollama.com). Install Ollama, pull a model, and turn the agent on:
+
+```bash
+ollama pull qwen3
+export FND_ENABLE_AGENT=true
+# Default endpoint is http://127.0.0.1:11434/v1 and default model is qwen3.
+```
+
+You can also serve any open-source model with vLLM or llama.cpp:
+
+```bash
+export FND_ENABLE_AGENT=true
+export FND_AGENT_ENDPOINT=http://127.0.0.1:8000/v1
+export FND_AGENT_MODEL=qwen3
+```
+
+Optional BYOK hosted endpoint (only if you have a subscription):
+
+```bash
+export FND_ENABLE_AGENT=true
+export FND_AGENT_ENDPOINT="https://api.provider.example/v1"
+export FND_AGENT_MODEL="provider-model"
+export FND_AGENT_API_KEY="your-key"
+```
+
+The agent receives the text, first-pass verdict, claims and evidence links. It must return JSON with `label`, `confidence`, `reason` and `citations`. Bad JSON or network errors are ignored.
+
+Do not treat the agent as a source of truth. It is a second opinion with citations.
+
+## Media detectors (free and open source first)
+
+The media route already returns deterministic data: SHA-256, perceptual hash for images, EXIF/XMP, ffprobe metadata if FFmpeg is installed, C2PA and findings.
+
+For a machine-learning score, choose one free option:
+
+### Local open-source image model
+
+```bash
+pip install -r requirements-ml.txt
+export FND_MEDIA_IMAGE_MODEL="your-hf-image-classification-model"
+```
+
+Pick an open Hugging Face model whose labels include AI/fake/synthetic and real/human classes. The app maps the labels to a 0..100 AI likelihood. It does not claim region-level localization unless the model returns it.
+
+### Self-hosted open-source media detector
+
+Set an endpoint that accepts multipart `file` and returns JSON:
+
+```json
+{
+  "ai_probability": 87.5,
+  "label": "AI-generated",
+  "method": "My detector",
+  "regions": [{"x": 10, "y": 20, "width": 100, "height": 80, "score": 0.9}],
+  "timestamps": [{"start": "00:14", "end": "00:29", "score": 0.8}],
+  "segments": [{"start": 14.0, "end": 29.0, "label": "face swap"}]
+}
+```
+
+```bash
+export FND_MEDIA_DETECTOR_ENDPOINT=http://127.0.0.1:8020/detect
+```
+
+This is the path for open-source video and audio deepfake models. It avoids making OpenCV, FFmpeg or large model downloads mandatory. A `FND_MEDIA_DETECTOR_API_KEY` is optional and only needed if your self-hosted or hosted detector asks for one.
+
+Where to find open models: benchmark lists such as `ant-research/Awesome-AIGC-Image-Video-Detection` (Community Forensics, AIGVDBench, GenVidBench, AGIDefect-4K, ActivityForensics). Check each model's license before use.
+
+What is not built in:
+
+- Region-level inpainting localisation and video/audio deepfake models. Self-host an open model behind the detector contract above.
+- Reverse-image search. Use an open or self-hosted service and add it as a detector field or a separate service.
+- Exact "how much AI" percentages. Span coverage for text and region/timestamp lists for media come from the detector that produced them.
+
+## Shared cache with Redis (open source, self-hosted)
+
+```bash
+docker run -d --name fnd-redis -p 6379:6379 redis:7
+pip install redis
+export FND_REDIS_URL=redis://127.0.0.1:6379/0
+```
+
+The web-check cache and API rate limiter use Redis when available. If Redis is missing or down, the app falls back to memory and logs a warning. SQLite or in-memory storage needs no server.
+
+## Audit storage with SQLite or PostgreSQL (open source)
+
+SQLite needs no extra package:
+
+```bash
+export FND_AUDIT_SQLITE_PATH=./data/audits.db
+export FND_AUDIT_DIR=./data/audit-exports
+export FND_AUDIT_SECRET="change-me-to-a-long-random-string"
+```
+
+PostgreSQL for several workers (self-hosted, open source):
+
+```bash
+docker run -d --name fnd-postgres -p 5432:5432 \
+  -e POSTGRES_USER=fnd -e POSTGRES_PASSWORD=fnd -e POSTGRES_DB=fnd postgres:16
+pip install "psycopg[binary]"
+export FND_DATABASE_URL=postgresql://fnd:fnd@127.0.0.1:5432/fnd
+```
+
+Each check returns an `audit` object in the API response and is stored if a path or database is set. Retrieve a stored bundle with:
+
+```bash
+curl -H "X-API-Key: $FND_API_KEY" http://127.0.0.1:5000/api/audit/<audit-id>
+```
+
+The response includes `valid`, which checks the record hash and HMAC signature when `FND_AUDIT_SECRET` is set. Without a secret, the hash still detects edits but anyone can recompute it.
+
+Verify an exported file yourself:
+
+```bash
+python -c "import json; from fnd.audit import verify_audit; r=json.load(open('data/audit-exports/<id>.json')); print(verify_audit(r, 'your-secret'))"
+```
+
+## API keys and rate limits
+
+These are keys you create for your own deployment. They are not a paid service.
+
+```bash
+export FND_API_KEYS="key-one,key-two"
+export FND_RATE_LIMIT_PER_MINUTE=60
+export FND_TRUST_PROXY=false
+```
+
+Clients send `X-API-Key: key-one` or `Authorization: Bearer key-one`. Requests to `/api/*` get `401` for a bad key and `429` when over the limit. HTML form routes are not rate-limited by this middleware.
+
+Set `FND_TRUST_PROXY=true` only behind a trusted reverse proxy that sets `X-Forwarded-For`.
+
+## Webhook notifications (generic and self-hostable)
+
+```bash
+export FND_WEBHOOK_URL="http://127.0.0.1:8065/hooks/your-id"
+```
+
+Each completed check posts a short JSON summary with `text` and `content` keys. That works with self-hosted **Mattermost** or **Rocket.Chat**, and with any service that accepts a JSON webhook. Hosted Slack also works:
+
+```bash
+export FND_WEBHOOK_URL="https://hooks.slack.com/services/..."
+# or the old name:
+export FND_SLACK_WEBHOOK_URL="https://hooks.slack.com/services/..."
+```
+
+Failures are logged and never change the response.
+
+## Browser extension
+
+Read [`extension/README.md`](../extension/README.md). Short version:
+
+1. Open `chrome://extensions`.
+2. Enable **Developer mode**.
+3. Click **Load unpacked** and select `extension/`.
+4. Set the API URL and optional API key in the popup.
+
+## New API endpoints
+
+### `POST /api/analyze-media`
+
+Multipart form with field `file`:
+
+```bash
+curl -s -X POST http://127.0.0.1:5000/api/analyze-media \
+  -F "file=@photo.jpg"
+```
+
+Or JSON with base64:
+
+```bash
+curl -s http://127.0.0.1:5000/api/analyze-media \
+  -H 'Content-Type: application/json' \
+  -d '{"filename":"photo.jpg","content_type":"image/jpeg","data_base64":"..."}'
+```
+
+### `POST /api/predict` new fields
+
+The response keeps `label`, `confidence`, `reason`, `method`, `evidence`, `trail`, `truncated` and `ai_generated`, and adds:
+
+- `content_type`, `content_confidence`
+- `claims` (claim text, score and query)
+- `decision` (gatekeeper details and signals)
+- `conflict` (true when evidence has both support and contradiction)
+- `provenance` (hashes, metadata, C2PA, domain, keyless fact-check search, open references)
+- `audit` (full signed audit bundle)
+- `ai_generated.ai_span_ratio` and `ai_generated.flagged_spans`
+
+## What needs extra setup, and the free way to do it
+
+| Item | Why it is not on by default | Free way to run it |
+| --- | --- | --- |
+| Laya / Kev System 1 models | Large model files; the app keeps the offline demo light | Start the open-source Laya or Kev server locally and set `FND_DECISION_ENDPOINT` |
+| System 2 agent | Needs a model server and adds latency | Install Ollama, `ollama pull qwen3`, set `FND_ENABLE_AGENT=true` |
+| Video/audio deepfake model | Large dependencies and models | Self-host an open model behind `FND_MEDIA_DETECTOR_ENDPOINT` |
+| Reverse-image search | No free keyless API with stable terms | Use a self-hosted or open service and add it as a detector or service |
+| WHOIS domain age | Optional package and registry rate limits | `pip install python-whois` |
+| C2PA signatures | Optional package | `pip install c2pa-python` |
+| Shared cache / multi-worker store | Needs a server | Self-host Redis or PostgreSQL with Docker |
+| Browser extension store listing | Not published | Load `extension/` unpacked in Chrome or Edge |
+| Fresh benchmark | Predates claim-level checks and satire routing | Run `python benchmark/run_benchmark.py` |
+| GitHub Pages demo | Runs only the offline AI-text heuristic in JavaScript | Use the Flask app or the GHCR Docker image for the full platform |
+
+## Known limits
+
+- **No built-in Laya/Kev/Jev model files.** Use the local open-source servers with the HTTP contract above.
+- **No production video/audio deepfake model.** Self-host an open model behind the detector contract.
+- **System 1 is still a model (or a heuristic).** It removes format errors, not factual mistakes. Calibrate and test on your own data.
+- **Benchmark needs a fresh run.** `benchmark/REPORT.md` was produced before claim-level verification and satire routing. Rerun `python benchmark/run_benchmark.py` after release to publish fair new numbers.
+- **The browser extension is a scaffold.** Load it unpacked; it is not on the Chrome Web Store.
+- **The GitHub Pages demo is still text-only.** It runs the offline AI-text heuristic in JavaScript. The full platform needs the Flask app or Docker image.
