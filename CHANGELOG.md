@@ -6,6 +6,11 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Added
 
+- Trained satire / parody classifier (`fnd/satire.py`, `models/satire_model.json.gz`) with a pure-Python runtime scorer. It replaces benchmark-specific regex cues; only generic cues remain as a fallback. Settings: `FND_ENABLE_SATIRE_CLASSIFIER`, `FND_SATIRE_MODEL_PATH`. Training script: `training/train_satire.py` (scikit-learn at training time only).
+- Frozen held-out satire set (`benchmark/heldout.jsonl`, 24 items) and evaluator (`benchmark/eval_satire.py`, `benchmark/SATIRE.md`). Not used in training or threshold selection.
+- Production HTTP hardening: security headers (CSP, frame, referrer, permissions, HSTS on HTTPS), `X-Request-ID` + structured request log, `/livez` and `/readyz` probes, `ProxyFix` when `FND_TRUST_PROXY=true`. Settings: `FND_SECURITY_HEADERS`, `FND_REQUEST_LOGGING`.
+- OpenAPI 3.1 spec (`docs/openapi.yaml`), production deployment guide (`docs/DEPLOYMENT.md`) and `docker-compose.yml` with Redis and persistent audit/model volumes.
+- Clean, accessible no-CDN web UI with inline SVG icons, example inputs, clickbait panel, audit copy button and refreshed screenshots/demo GIF. New architecture diagram and benchmark charts under `docs/assets/`.
 - Free, keyless domain reputation lookup with the open CRED-1 dataset (`fnd/reputation.py`). The report now includes the category and score for known domains; a missing domain is reported as unknown, not reliable. Settings: `FND_ENABLE_DOMAIN_REPUTATION`, `FND_DOMAIN_REPUTATION_URL`, `FND_DOMAIN_REPUTATION_FILE`.
 - Separate clickbait / sensationalism signal (`fnd/clickbait.py`): offline heuristic by default, optional local classifier with `FND_CLICKBAIT_MODEL`. Returned as `clickbait` and recorded in the audit bundle; it never changes Real/Fake.
 - Local SQLite FTS5 index for the open Data Commons ClaimReview feed (`fnd/factcheck_index.py`) with `scripts/build_factcheck_db.py`. Set `FND_FACTCHECK_INDEX` to search fact-checks offline with no API key.
@@ -17,6 +22,9 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Changed
 
+- `benchmark/run_benchmark.py` builds dynamic counts and was rerun on 2026-12-20; README, `benchmark/README.md` and `docs/REVIEW.md` now use the fresh numbers and remove stale claims.
+- The result page shows clickbait and AI-span signals in the HTML UI; the home page no longer loads Font Awesome or Google Fonts CDNs.
+- Dockerfile now uses Python 3.12, runs as a non-root user, logs Gunicorn access/error output to stdout and checks `/livez`.
 - `provenance.fact_check_lookup` now accepts a local ClaimReview index path and uses the index first. The brain `web_search` tool and `check_domain` tool use the local index and CRED-1 reputation too.
 - README, `.env.example`, `CONTRIBUTING.md`, `docs/PLATFORM.md` and `docs/BRAIN.md` document the new signals, routes and free training options.
 

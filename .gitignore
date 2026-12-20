@@ -12,7 +12,8 @@ env/
 model.pkl
 vector.pkl
 metrics.json
-data/
+data/*
+!data/satire_train_extra.jsonl
 
 # Environments and editors
 .env

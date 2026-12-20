@@ -1,9 +1,10 @@
-# Benchmark report: 50 items through the 3-stage detector
+# Benchmark report: 50 items through the detector pipeline
 
-Run date: 2026-12-18 06:49 UTC  
+Run date: 2026-12-20 16:59 UTC  
 Machine: Python 3.14.4, Linux x86_64  
 Dataset: `benchmark/dataset.jsonl` (20 real, 20 hoaxes, 10 satire)  
-Web check: enabled (live search)
+Web check: enabled (live search)  
+Runtime: 1058.5 seconds
 
 ## Scoring
 
@@ -20,10 +21,10 @@ Web check: enabled (live search)
 
 | Stage | Real hits / 20 | Hoax hits / 20 | Satire not flagged Fake / 10 | Total hits / 50 |
 | --- | ---: | ---: | ---: | ---: |
-| 1. Live web check | 10/20 | 0/20 | 2/10 | 12/50 |
+| 1. Live web check | 6/20 | 2/20 | 1/10 | 9/50 |
 | 2. RoBERTa | 17/20 | 10/20 | 10/10 | 37/50 |
 | 3. TF-IDF fallback | 7/20 | 0/20 | 8/10 | 15/50 |
-| Full pipeline | 20/20 | 6/20 | 10/10 | 36/50 |
+| Full pipeline | 16/20 | 11/20 | 9/10 | 36/50 |
 
 ## Where RoBERTa was 100% confident and wrong
 
@@ -39,20 +40,21 @@ Web check: enabled (live search)
 
 RoBERTa and TF-IDF can only output `Real` or `Fake`. Satire therefore
 often lands in one of those two boxes. This table shows what every stage
-said about the 10 satire items.
+said about the 10 satire items. The full pipeline uses the System 1
+satire gate (generic cues + trained classifier) before any truth search.
 
 | ID | Web | RoBERTa | TF-IDF | Full pipeline |
 | --- | --- | --- | --- | --- |
-| S01 | Real (74.0%) | Real (94.4%) | Real (53.4%) | Real (74.0%) |
-| S02 | Real (74.0%) | Real (100.0%) | Real (50.6%) | Real (74.0%) |
-| S03 | - (no clear evidence) | Real (100.0%) | Fake (50.5%) | Real (100.0%) |
-| S04 | - (no clear evidence) | Real (100.0%) | Real (58.6%) | Real (100.0%) |
-| S05 | - (no clear evidence) | Real (100.0%) | Fake (51.7%) | Real (100.0%) |
-| S06 | - (no clear evidence) | Real (100.0%) | Real (63.5%) | Real (100.0%) |
-| S07 | - (no clear evidence) | Real (100.0%) | Real (62.2%) | Real (100.0%) |
-| S08 | - (no clear evidence) | Real (100.0%) | Real (51.5%) | Real (100.0%) |
+| S01 | - (no clear evidence) | Real (94.4%) | Real (53.4%) | Satire (60.0%) |
+| S02 | - (no clear evidence) | Real (100.0%) | Real (50.6%) | Satire (80.0%) |
+| S03 | - (no clear evidence) | Real (100.0%) | Fake (50.5%) | Satire (80.0%) |
+| S04 | - (no clear evidence) | Real (100.0%) | Real (58.6%) | Satire (60.0%) |
+| S05 | Real (74.0%) | Real (100.0%) | Fake (51.7%) | Satire (55.0%) |
+| S06 | - (no clear evidence) | Real (100.0%) | Real (63.5%) | Satire (64.0%) |
+| S07 | - (no clear evidence) | Real (100.0%) | Real (62.2%) | Satire (57.6%) |
+| S08 | - (no clear evidence) | Real (100.0%) | Real (51.5%) | Satire (95.0%) |
 | S09 | - (no clear evidence) | Real (100.0%) | Real (57.3%) | Real (100.0%) |
-| S10 | - (no clear evidence) | Real (99.8%) | Real (59.6%) | Real (99.8%) |
+| S10 | Fake (93.0%) | Real (99.8%) | Real (59.6%) | Fake (95.0%) |
 
 ## Full table
 
@@ -62,56 +64,56 @@ confident and wrong by the scoring above.
 
 | ID | Expected | Web check | RoBERTa | TF-IDF | Full pipeline |
 | --- | --- | --- | --- | --- | --- |
-| R01 | Real | - (no clear evidence) | Real (100.0%) | Real (56.4%) | Real (74.0%, Live web verification) |
+| R01 | Real | - (no clear evidence) | Real (100.0%) | Real (56.4%) | Real (100.0%, RoBERTa deep learning) |
 | R02 | Real | Real (74.0%) | Real (100.0%) | Fake (54.5%) | Real (74.0%, Live web verification) |
-| R03 | Real | Real (74.0%) | Real (100.0%) | Fake (51.7%) | Real (74.0%, Live web verification) |
-| R04 | Real | - (no clear evidence) | Real (100.0%) | Fake (57.7%) | Real (100.0%, RoBERTa deep learning) |
-| R05 | Real | - (no clear evidence) | Real (100.0%) | Real (56.7%) | Real (100.0%, RoBERTa deep learning) |
-| R06 | Real | Real (82.0%) | Real (100.0%) | Fake (56.7%) | Real (82.0%, Live web verification) |
+| R03 | Real | - (no clear evidence) | Real (100.0%) | Fake (51.7%) | Real (100.0%, RoBERTa deep learning) |
+| R04 | Real | Real (78.0%) | Real (100.0%) | Fake (57.7%) | Real (78.0%, Live web verification) |
+| R05 | Real | Real (74.0%) | Real (100.0%) | Real (56.7%) | Real (74.0%, Live web verification) |
+| R06 | Real | - (no clear evidence) | Real (100.0%) | Fake (56.7%) | Real (74.0%, Live web verification) |
 | R07 | Real | - (no clear evidence) | Real (100.0%) | Fake (54.7%) | Real (100.0%, RoBERTa deep learning) |
-| R08 | Real | - (no clear evidence) | Real (100.0%) | Fake (57.7%) | Real (74.0%, Live web verification) |
-| R09 | Real | - (no clear evidence) | Real (100.0%) | Real (52.6%) | Real (100.0%, RoBERTa deep learning) |
-| R10 | Real | Real (90.0%) | Real (100.0%) | Fake (65.3%) | Real (90.0%, Live web verification) |
-| R11 | Real | Real (74.0%) | Real (100.0%) | Fake (51.6%) | Real (74.0%, Live web verification) |
-| R12 | Real | Real (74.0%) | Real (100.0%) | Real (51.5%) | Real (74.0%, Live web verification) |
-| R13 | Real | - (no clear evidence) | Real (100.0%) | Real (55.4%) | Real (93.0%, Live web verification) |
+| R08 | Real | - (no clear evidence) | Real (100.0%) | Fake (57.7%) | Real (100.0%, RoBERTa deep learning) |
+| R09 | Real | Real (82.0%) | Real (100.0%) | Real (52.6%) | Satire (72.7%, System 1 gatekeeper (satire check)) |
+| R10 | Real | - (no clear evidence) | Real (100.0%) | Fake (65.3%) | Real (100.0%, RoBERTa deep learning) |
+| R11 | Real | - (no clear evidence) | Real (100.0%) | Fake (51.6%) | Real (74.0%, Live web verification) |
+| R12 | Real | - (no clear evidence) | Real (100.0%) | Real (51.5%) | Real (100.0%, RoBERTa deep learning) |
+| R13 | Real | Real (93.0%) | Real (100.0%) | Real (55.4%) | Real (93.0%, Live web verification) |
 | R14 | Real | - (no clear evidence) | Real (100.0%) | Fake (50.7%) | Real (100.0%, RoBERTa deep learning) |
-| R15 | Real | Real (74.0%) | Fake (97.9%) | Fake (52.4%) | Real (74.0%, Live web verification) |
+| R15 | Real | - (no clear evidence) | Fake (97.9%) | Fake (52.4%) | Fake (97.9%, RoBERTa deep learning) |
 | R16 | Real | Real (74.0%) | Real (99.8%) | Real (52.9%) | Real (74.0%, Live web verification) |
-| R17 | Real | Real (74.0%) | Fake (68.0%) | Real (57.6%) | Real (74.0%, Live web verification) |
+| R17 | Real | - (no clear evidence) | Fake (68.0%) | Real (57.6%) | Fake (68.0%, RoBERTa deep learning) |
 | R18 | Real | - (no clear evidence) | Real (100.0%) | Fake (54.4%) | Real (100.0%, RoBERTa deep learning) |
-| R19 | Real | Real (74.0%) | Fake (87.5%) | Fake (52.5%) | Real (74.0%, Live web verification) |
-| R20 | Real | - (no clear evidence) | Real (100.0%) | Fake (51.8%) | Real (100.0%, RoBERTa deep learning) |
-| H01 | Fake | Real (74.0%) | Fake (98.7%) | Real (56.6%) | Real (74.0%, Live web verification) |
-| H02 | Fake | Real (78.0%) | Real (99.5%) | Real (59.8%) | Real (78.0%, Live web verification) |
+| R19 | Real | - (no clear evidence) | Fake (87.5%) | Fake (52.5%) | Fake (87.5%, RoBERTa deep learning) |
+| R20 | Real | - (no clear evidence) | Real (100.0%) | Fake (51.8%) | Real (74.0%, Live web verification) |
+| H01 | Fake | - (no clear evidence) | Fake (98.7%) | Real (56.6%) | Fake (98.7%, RoBERTa deep learning) |
+| H02 | Fake | - (no clear evidence) | Real (99.5%) | Real (59.8%) | Real (99.5%, RoBERTa deep learning) |
 | H03 | Fake | - (no clear evidence) | Fake (81.0%) | Real (57.1%) | Fake (81.0%, RoBERTa deep learning) |
 | H04 | Fake | - (no clear evidence) | **WRONG** Real (100.0%) | Real (57.8%) | Real (100.0%, RoBERTa deep learning) |
 | H05 | Fake | - (no clear evidence) | Fake (87.8%) | Real (53.8%) | Fake (87.8%, RoBERTa deep learning) |
-| H06 | Fake | Real (74.0%) | Fake (99.5%) | Real (61.5%) | Real (74.0%, Live web verification) |
-| H07 | Fake | Real (74.0%) | Real (99.1%) | Real (65.3%) | Real (74.0%, Live web verification) |
+| H06 | Fake | - (no clear evidence) | Fake (99.5%) | Real (61.5%) | Fake (99.5%, RoBERTa deep learning) |
+| H07 | Fake | - (no clear evidence) | Real (99.1%) | Real (65.3%) | Real (99.1%, RoBERTa deep learning) |
 | H08 | Fake | - (no clear evidence) | Fake (98.8%) | Real (59.9%) | Fake (98.8%, RoBERTa deep learning) |
 | H09 | Fake | - (no clear evidence) | **WRONG** Real (100.0%) | Real (60.9%) | Real (100.0%, RoBERTa deep learning) |
 | H10 | Fake | - (no clear evidence) | Fake (99.9%) | Real (58.4%) | Fake (99.9%, RoBERTa deep learning) |
-| H11 | Fake | - (no clear evidence) | Fake (99.5%) | Real (59.6%) | Fake (99.5%, RoBERTa deep learning) |
-| H12 | Fake | - (no clear evidence) | Real (63.8%) | Real (53.2%) | Real (63.8%, RoBERTa deep learning) |
+| H11 | Fake | Fake (83.0%) | Fake (99.5%) | Real (59.6%) | Fake (83.0%, Live web verification) |
+| H12 | Fake | Real (78.0%) | Real (63.8%) | Real (53.2%) | Real (78.0%, Live web verification) |
 | H13 | Fake | - (no clear evidence) | Real (99.5%) | Real (62.6%) | Real (99.5%, RoBERTa deep learning) |
-| H14 | Fake | - (no clear evidence) | **WRONG** Real (100.0%) | Real (59.9%) | Real (100.0%, RoBERTa deep learning) |
-| H15 | Fake | Real (82.0%) | Fake (75.7%) | Real (60.8%) | Real (82.0%, Live web verification) |
-| H16 | Fake | Real (78.0%) | **WRONG** Real (100.0%) | Real (56.7%) | Real (78.0%, Live web verification) |
+| H14 | Fake | Real (78.0%) | **WRONG** Real (100.0%) | Real (59.9%) | Real (78.0%, Live web verification) |
+| H15 | Fake | - (no clear evidence) | Fake (75.7%) | Real (60.8%) | Real (78.0%, Live web verification) |
+| H16 | Fake | - (no clear evidence) | **WRONG** Real (100.0%) | Real (56.7%) | Fake (83.0%, Live web verification) |
 | H17 | Fake | - (no clear evidence) | Fake (99.9%) | Real (68.3%) | Fake (99.9%, RoBERTa deep learning) |
 | H18 | Fake | - (no clear evidence) | **WRONG** Real (100.0%) | Real (53.1%) | Real (100.0%, RoBERTa deep learning) |
-| H19 | Fake | - (no clear evidence) | Real (83.1%) | Real (62.3%) | Real (83.1%, RoBERTa deep learning) |
-| H20 | Fake | Real (78.0%) | Fake (62.5%) | Real (61.1%) | Real (78.0%, Live web verification) |
-| S01 | Satire | Real (74.0%) | Real (94.4%) | Real (53.4%) | Real (74.0%, Live web verification) |
-| S02 | Satire | Real (74.0%) | Real (100.0%) | Real (50.6%) | Real (74.0%, Live web verification) |
-| S03 | Satire | - (no clear evidence) | Real (100.0%) | Fake (50.5%) | Real (100.0%, RoBERTa deep learning) |
-| S04 | Satire | - (no clear evidence) | Real (100.0%) | Real (58.6%) | Real (100.0%, RoBERTa deep learning) |
-| S05 | Satire | - (no clear evidence) | Real (100.0%) | Fake (51.7%) | Real (100.0%, RoBERTa deep learning) |
-| S06 | Satire | - (no clear evidence) | Real (100.0%) | Real (63.5%) | Real (100.0%, RoBERTa deep learning) |
-| S07 | Satire | - (no clear evidence) | Real (100.0%) | Real (62.2%) | Real (100.0%, RoBERTa deep learning) |
-| S08 | Satire | - (no clear evidence) | Real (100.0%) | Real (51.5%) | Real (100.0%, RoBERTa deep learning) |
+| H19 | Fake | Fake (88.0%) | Real (83.1%) | Real (62.3%) | Fake (88.0%, Live web verification) |
+| H20 | Fake | Real (74.0%) | Fake (62.5%) | Real (61.1%) | Fake (88.0%, Live web verification) |
+| S01 | Satire | - (no clear evidence) | Real (94.4%) | Real (53.4%) | Satire (60.0%, System 1 gatekeeper (satire check)) |
+| S02 | Satire | - (no clear evidence) | Real (100.0%) | Real (50.6%) | Satire (80.0%, System 1 gatekeeper (satire check)) |
+| S03 | Satire | - (no clear evidence) | Real (100.0%) | Fake (50.5%) | Satire (80.0%, System 1 gatekeeper (satire check)) |
+| S04 | Satire | - (no clear evidence) | Real (100.0%) | Real (58.6%) | Satire (60.0%, System 1 gatekeeper (satire check)) |
+| S05 | Satire | Real (74.0%) | Real (100.0%) | Fake (51.7%) | Satire (55.0%, System 1 gatekeeper (satire check)) |
+| S06 | Satire | - (no clear evidence) | Real (100.0%) | Real (63.5%) | Satire (64.0%, System 1 gatekeeper (satire check)) |
+| S07 | Satire | - (no clear evidence) | Real (100.0%) | Real (62.2%) | Satire (57.6%, System 1 gatekeeper (satire check)) |
+| S08 | Satire | - (no clear evidence) | Real (100.0%) | Real (51.5%) | Satire (95.0%, System 1 gatekeeper (satire check)) |
 | S09 | Satire | - (no clear evidence) | Real (100.0%) | Real (57.3%) | Real (100.0%, RoBERTa deep learning) |
-| S10 | Satire | - (no clear evidence) | Real (99.8%) | Real (59.6%) | Real (99.8%, RoBERTa deep learning) |
+| S10 | Satire | Fake (93.0%) | Real (99.8%) | Real (59.6%) | Fake (95.0%, Live web verification) |
 
 ## Notes
 
@@ -128,5 +130,10 @@ confident and wrong by the scoring above.
   It is a small model and only a fallback.
 - The live web stage depends on search results on the day of the run.
   It needs internet and can get rate-limited.
+- The full pipeline runs the System 1 gatekeeper (trained satire
+  classifier and generic cues), claim-level web check, RoBERTa, TF-IDF
+  fallback and a separate clickbait and AI-text signal.
+- Held-out satire evaluation is reported separately in
+  `benchmark/SATIRE.md`.
 - This is a 50-item benchmark, not a scientific test. Use it to find
   failure modes, not to claim an accuracy number.

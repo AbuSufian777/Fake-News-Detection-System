@@ -2,18 +2,16 @@
 """Record the short demo GIF shown at the top of the README.
 
 It drives a running app in headless Chromium and saves an animated GIF with
-Pillow. Nothing is mocked: the server answers with the real pipeline.
+Pillow. Nothing is mocked: the server answers with the real pipeline. The
+script uses the example buttons on the home page, so it needs no external URL
+and works offline (with the local RoBERTa model cached).
 
 Setup::
 
     pip install playwright pillow
     # Chromium must already be installed (or set CHROMIUM_PATH)
-    python app.py &                       # or gunicorn on 127.0.0.1:5000
-    python scripts/record_demo.py --demo-url "https://www.npr.org/..."
-
-The first URL run hits the live web stage (trusted-outlet evidence). The second
-run pastes an AI-style text so the transformer stage and the separate AI-text
-panel are shown. The trail in the GIF is whatever the pipeline really ran.
+    FND_ENABLE_WEB_CHECK=false FND_OFFLINE=true python app.py &
+    python scripts/record_demo.py --base-url http://127.0.0.1:5000
 """
 
 from __future__ import annotations
@@ -25,18 +23,7 @@ import sys
 from pathlib import Path
 
 from PIL import Image
-from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import sync_playwright
-
-DEFAULT_DEMO_URL = "https://www.npr.org/2026/12/17/g-s1-160040/eu-fines-tiktok"
-SECOND_TEXT = (
-    "Artificial intelligence has transformed the modern landscape of journalism. "
-    "Furthermore, it is important to note that automated systems can process vast "
-    "amounts of information quickly. Moreover, these technologies enable organizations "
-    "to identify patterns in large datasets. In conclusion, the integration of AI into "
-    "media workflows represents a pivotal development that underscores the need for "
-    "comprehensive ethical guidelines."
-)
 
 
 def find_chromium() -> str | None:
@@ -54,7 +41,7 @@ def find_chromium() -> str | None:
 
 
 class Recorder:
-    def __init__(self, width: int = 1100, height: int = 800) -> None:
+    def __init__(self, width: int = 1100, height: int = 820) -> None:
         self.width = width
         self.height = height
         self.frames: list[tuple[Image.Image, int]] = []
@@ -67,17 +54,9 @@ class Recorder:
             image = image.resize((900, round(image.height * ratio)), Image.LANCZOS)
         self.frames.append((image, duration_ms))
 
-    def type_in_chunks(self, page, locator, text: str, chunks: int = 5, duration_ms: int = 110) -> None:
-        locator.click()
-        locator.fill("")
-        size = max(1, len(text) // chunks)
-        for index in range(0, len(text), size):
-            locator.type(text[index : index + size])
-            self.snap(page, duration_ms)
-
-    def wait_for_result(self, page, timeout_ms: int = 90000) -> None:
+    def wait_for_result(self, page, timeout_ms: int = 120000) -> None:
         page.wait_for_selector("h1.verdict", timeout=timeout_ms)
-        page.wait_for_load_state("networkidle", timeout=15000)
+        page.wait_for_load_state("networkidle", timeout=20000)
 
     def save(self, out: Path, colors: int = 128) -> None:
         if not self.frames:
@@ -99,10 +78,24 @@ class Recorder:
         )
 
 
+def run_sample(page, recorder: Recorder, chip: str) -> None:
+    page.click('.tab-btn[data-mode="text"]')
+    page.wait_for_timeout(250)
+    recorder.snap(page, 500)
+    page.click(f'.sample-chip[data-sample="{chip}"]')
+    page.wait_for_timeout(350)
+    recorder.snap(page, 800)
+    page.click("#mainForm button[type=submit]")
+    page.wait_for_timeout(400)
+    recorder.snap(page, 900)
+    recorder.wait_for_result(page)
+    page.wait_for_timeout(500)
+    recorder.snap(page, 2200)
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base-url", default="http://127.0.0.1:5000")
-    parser.add_argument("--demo-url", default=DEFAULT_DEMO_URL)
     parser.add_argument("--out", type=Path, default=Path("docs/demo.gif"))
     parser.add_argument("--colors", type=int, default=128)
     args = parser.parse_args(argv)
@@ -122,82 +115,27 @@ def main(argv=None) -> int:
         )
         page = context.new_page()
 
-        # --- Run 1: paste a real article URL --------------------------------
+        # --- Run 1: viral hoax sample -------------------------------------
         page.goto(args.base_url, wait_until="networkidle", timeout=30000)
-        page.evaluate("document.fonts.ready")
-        page.wait_for_timeout(900)
-        recorder.snap(page, 1400)
+        page.wait_for_timeout(800)
+        recorder.snap(page, 1500)
+        run_sample(page, recorder, "hoax")
 
-        url_input = page.locator("#news_url")
-        recorder.type_in_chunks(page, url_input, args.demo_url, chunks=5)
-        page.wait_for_timeout(300)
-        recorder.snap(page, 500)
+        for selector in (".analysis-grid", ".trail-list"):
+            element = page.locator(selector)
+            if element.count() > 0:
+                element.first.scroll_into_view_if_needed()
+                page.wait_for_timeout(300)
+                recorder.snap(page, 1700)
 
-        page.click("button[type=submit]")
-        page.wait_for_timeout(350)
-        recorder.snap(page, 900)
-        recorder.wait_for_result(page)
-        page.wait_for_timeout(500)
-        recorder.snap(page, 2200)
-
-        # Show evidence and trail, then open the first evidence link.
-        evidence = page.locator(".evidence-list")
-        if evidence.count() > 0:
-            evidence.first.scroll_into_view_if_needed()
-            page.wait_for_timeout(300)
-            recorder.snap(page, 1400)
-            # Prefer an outlet that normally renders for a plain browser.
-            link = page.locator('.evidence-list a[href*="npr.org"]')
-            if link.count() == 0:
-                link = page.locator(".evidence-list a")
-            try:
-                with context.expect_page(timeout=12000) as popup_info:
-                    link.first.click()
-                popup = popup_info.value
-                popup.wait_for_load_state("domcontentloaded", timeout=15000)
-                popup.set_viewport_size({"width": recorder.width, "height": recorder.height})
-                popup.wait_for_timeout(1500)
-                body = popup.locator("body").inner_text(timeout=3000)
-                if "Verifying the device" in body or "Just a moment" in body:
-                    print("Skipping blocked evidence page in the GIF")
-                else:
-                    recorder.snap(popup, 1800)
-                popup.close()
-            except PlaywrightError as exc:
-                print(f"Evidence page did not open, keeping the result frame: {exc}")
-        trail = page.locator(".trail-list")
-        if trail.count() > 0:
-            trail.first.scroll_into_view_if_needed()
-            page.wait_for_timeout(300)
-            recorder.snap(page, 1600)
-
-        # --- Run 2: paste AI-style text ------------------------------------
+        # --- Run 2: satire sample -----------------------------------------
         page.goto(args.base_url, wait_until="networkidle", timeout=30000)
-        page.click('.tab-btn[data-mode="text"]')
-        page.wait_for_timeout(250)
-        recorder.snap(page, 600)
-        text_area = page.locator("#news_text")
-        recorder.type_in_chunks(page, text_area, SECOND_TEXT, chunks=4, duration_ms=150)
-        page.wait_for_timeout(300)
-        recorder.snap(page, 500)
-
-        page.click("button[type=submit]")
-        page.wait_for_timeout(350)
-        recorder.snap(page, 900)
-        recorder.wait_for_result(page)
-        page.wait_for_timeout(500)
-        recorder.snap(page, 2200)
-
-        ai_panel = page.locator(".ai-panel")
-        if ai_panel.count() > 0:
-            ai_panel.first.scroll_into_view_if_needed()
+        run_sample(page, recorder, "satire")
+        copy_button = page.locator(".copy-btn")
+        if copy_button.count() > 0:
+            copy_button.first.scroll_into_view_if_needed()
             page.wait_for_timeout(300)
-            recorder.snap(page, 1800)
-        trail = page.locator(".trail-list")
-        if trail.count() > 0:
-            trail.first.scroll_into_view_if_needed()
-            page.wait_for_timeout(300)
-            recorder.snap(page, 1800)
+            recorder.snap(page, 1700)
 
         browser.close()
 

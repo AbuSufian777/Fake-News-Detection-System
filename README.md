@@ -1,8 +1,8 @@
 # Fake News Detection System
 
-Check a news article for signs of misinformation and AI-written text, with or without an internet connection.
+**Local-first misinformation verification with evidence, separate AI-text and clickbait signals, and a verifiable audit trail.**
 
-[![Try it on GitHub Pages](https://img.shields.io/badge/try%20it-GitHub%20Pages-222?logo=githubpages)](https://rdxhemadri.github.io/Fake-News-Detection-System/)
+[![Try the browser demo](https://img.shields.io/badge/try%20it-GitHub%20Pages-222?logo=githubpages)](https://rdxhemadri.github.io/Fake-News-Detection-System/)
 [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/rdxhemadri/Fake-News-Detection-System/blob/main/docs/demo.ipynb)
 [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/rdxhemadri/Fake-News-Detection-System)
 [![GitHub release](https://img.shields.io/github/v/release/rdxhemadri/Fake-News-Detection-System?include_prereleases)](https://github.com/rdxhemadri/Fake-News-Detection-System/releases)
@@ -11,223 +11,140 @@ Check a news article for signs of misinformation and AI-written text, with or wi
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
 
-![Demo: paste a news URL and watch the evidence trail fill in](docs/demo.gif)
+![Fake News Detection System — local-first verification pipeline](docs/assets/hero.jpg)
 
-*Short demo (19 s, recorded from a real run): paste a news URL, watch the evidence and trail fill in, open an evidence link, then paste AI-style text to see the separate AI-text check. Try the [browser demo on GitHub Pages](https://rdxhemadri.github.io/Fake-News-Detection-System/), open the [full pipeline in Colab](https://colab.research.google.com/github/rdxhemadri/Fake-News-Detection-System/blob/main/docs/demo.ipynb), or run the [Docker image](https://github.com/rdxhemadri/Fake-News-Detection-System/pkgs/container/fake-news-detection-system).*
+Fake News Detection System checks an article URL or pasted text in layers: it gates
+satire and clickbait first, extracts claims, looks for evidence from trusted outlets and
+fact-checkers, reads the wording with local models, and writes a tamper-evident audit
+record. Every default runs locally or keyless. Paid and hosted services are optional and
+use your own key.
 
-Paste a link or some text. The app first looks for real coverage of the same story on trusted outlets and fact-checking sites. If that gives no answer, a RoBERTa language model reads the wording itself. If that is unavailable, a small TF-IDF model gives a last answer. A separate check also estimates whether the text was written by AI. Every verdict shows which step decided, how sure it is, and the pages that were used as evidence.
-
----
-
-## Screenshots
-
-| Start page | Result page |
-| --- | --- |
-| ![Start page](docs/screenshot-home.png) | ![Result page](docs/screenshot-result.png) |
-
-Both screenshots come from a real run of this code: a BBC News article was scraped, the RoBERTa model answered, and the page shows the stages that ran.
+> **A verdict is a hint, not the truth.** The app always shows the method, confidence,
+> evidence and stage trail so a human can check the result. Read [Limitations](#limitations)
+> before using it for decisions.
 
 ## Contents
 
 - [Why this project](#why-this-project)
-- [How it works](#how-it-works)
-- [AI-generated text check](#ai-generated-text-check)
-- [Platform layer](#platform-layer)
-- [A verified run](#a-verified-run)
-- [Benchmark](#benchmark)
+- [Architecture](#architecture)
+- [Demo and screenshots](#demo-and-screenshots)
+- [Feature overview](#feature-overview)
 - [Quick start](#quick-start)
-- [Try the demo](#try-the-demo)
-- [Run offline](#run-offline)
-- [Configuration](#configuration)
+- [Production deployment](#production-deployment)
 - [HTTP API](#http-api)
-- [Train the fallback model](#train-the-fallback-model)
-- [Docker](#docker)
+- [Benchmark and evaluation](#benchmark-and-evaluation)
+- [Satire classifier](#satire-classifier)
+- [Configuration](#configuration)
+- [Model brain and optional systems](#model-brain-and-optional-systems)
+- [Training](#training)
 - [Project layout](#project-layout)
-- [Tests](#tests)
+- [Tests and checks](#tests-and-checks)
+- [Documentation](#documentation)
 - [Limitations](#limitations)
 - [Roadmap](#roadmap)
-- [Deep review](docs/REVIEW.md) · [Free models and training](docs/FREE_MODELS.md) · [Training recipes](training/README.md)
-- [Sponsor this project](#sponsor-this-project)
 - [Contributing](#contributing)
+- [Sponsor](#sponsor)
 - [License](#license)
 
 ## Why this project
 
-Most "fake news detector" demos have one model and one number. They do not say why they decided, and they break as soon as the network is down or the model is missing. This project keeps three independent checks and tells you which one answered:
+Most "fake news detector" demos are one classifier and one accuracy number. This project
+keeps independent checks and tells you which one answered:
 
-| Stage | What it does | Needs internet |
-| --- | --- | --- |
-| 1. Live web check | Searches fact-checkers and trusted outlets for the same story | Yes |
-| 2. RoBERTa model | Classifies the text with `hamzab/roberta-fake-news-classification` | Only for the first download |
-| 3. TF-IDF fallback | A small scikit-learn model trained on your own CSV | No |
-| Separate AI-text check | Estimates whether the text was written by AI (`AI-generated`, `Human-written` or `Uncertain`) | Only for the first download (model); heuristic works offline |
+- **Evidence before opinion.** Claims are matched against trusted outlets and fact-checkers
+  first. A correction or debunk counts as contradiction, not support.
+- **Satire has its own label.** A trained satire classifier and a small set of generic cues
+  route parody to `Satire`. Satire is never forced into `Real` or `Fake`.
+- **Signals stay separate.** The AI-text estimate and the clickbait style score are
+  reported beside the verdict and never change it.
+- **Local and free by default.** RoBERTa, the TF-IDF fallback, the satire scorer, CRED-1
+  domain reputation, keyless fact-check search and the open ClaimReview index need no API
+  key. BYOK and hosted providers are opt-in.
+- **Every check is auditable.** Results include a stage trail, evidence links, input hash,
+  optional HMAC signature, and JSON/Markdown export.
+- **Production HTTP layer.** Security headers, request IDs, structured logs, API keys,
+  Redis-backed rate limits, `/livez` and `/readyz` probes, OpenAPI and a Docker Compose
+  deployment.
 
-The result page shows the evidence links and a short trail of the stages that ran. Confidence is reported as the model score, not as a made-up precision value. The AI-text check is a separate label and never changes the Real/Fake verdict.
+## Architecture
 
-## How it works
+![Architecture diagram: inputs, System 1 gate, claim evidence, local models, separate signals and audit outputs](docs/assets/architecture.svg)
 
 ```
-Browser
-  |  POST /predict  (URL or text)
-  v
-fnd.app  ->  fnd.scraper        validate URL (SSRF guard), extract article text
-         ->  fnd.detector
-                |-- fnd.ai_detect      AI-text check (separate field, never changes label)
-                |-- 1. fnd.web_check    evidence from the web  ->  verdict
-                |-- 2. fnd.transformer  RoBERTa               ->  verdict
-                |-- 3. fnd.legacy       TF-IDF fallback       ->  verdict
-                v
-        verdict: label, confidence, reason, method, evidence, trail, ai_generated
+Browser / Extension / API client
+              │
+              ▼
+        fnd.app  ──►  fnd.scraper (SSRF guard + article text)
+              │
+              ▼
+        fnd.detector
+          ├─ System 1 gatekeeper        satire classifier + check-worthiness + clickbait
+          ├─ Claim extraction           fnd.claims
+          ├─ Evidence search            fnd.web_check + fnd.nli + fnd.factcheck_index
+          ├─ Local verdict              fnd.transformer (RoBERTa) → fnd.legacy (TF-IDF)
+          ├─ Separate signals           fnd.ai_detect + fnd.provenance + fnd.reputation + fnd.media
+          └─ Trust layer                fnd.audit + fnd.security + fnd.webhooks
+              │
+              ▼
+   Verdict + confidence + method + evidence + trail + audit record
 ```
 
-Rules that keep the output honest:
+Rules that keep output honest:
 
-- A stage only wins when it has a clear answer. Unclear search results pass to the next stage.
-- A stage that fails is logged and skipped. It never stops the request.
-- With no internet the app still works: the web stage is skipped and the model answers.
-- The text is cut on a sentence boundary before it goes to the model, not in the middle of a word.
+- Only a clear stage answer wins; unclear search evidence passes to the next stage.
+- A stage that cannot answer falls through, and no stage answer becomes `Unknown`,
+  never a made-up label.
+- Confidence is the model or formula score, not a claim of tested accuracy.
 
-## AI-generated text check
+## Demo and screenshots
 
-Returns a **separate** result so AI writing is never mixed into `Real` / `Fake`:
+![Demo: a viral hoax and a satire sample checked through the real pipeline](docs/demo.gif)
 
-| Label | Meaning |
+*15-second demo recorded from a real offline run (`FND_OFFLINE=true`,
+`FND_ENABLE_WEB_CHECK=false`): pick a viral hoax sample, see the clickbait panel and
+verdict, then check a satire sample and see the System 1 satire gate.*
+
+| Home | Result |
 | --- | --- |
-| `AI-generated` | The text has strong AI-style signals (AI likelihood >= 70%) |
-| `Human-written` | The text has strong human-style signals (AI likelihood <= 35%) |
-| `Uncertain` | Mixed or weak signals, or the text is too short |
+| ![Home page with clean checker UI](docs/screenshot-home.png) | ![Result page with fake verdict, clickbait panel and claims](docs/screenshot-result.png) |
 
-Two backends are used, in order:
+More ways to try it:
 
-1. **Classifier** (`Hello-SimpleAI/chatgpt-detector-roberta`, about 500 MB) through Hugging Face `transformers` when PyTorch is installed.
-2. **Stylometric heuristic** (no download, no internet) as the fallback. It measures sentence-length uniformity, formulaic phrases, contractions, informal punctuation and structure.
+- **Browser demo (no backend):** <https://rdxhemadri.github.io/Fake-News-Detection-System/>
+  runs the offline AI-text heuristic in your browser. Text stays in the browser.
+- **Colab (full local pipeline, free CPU):** [docs/demo.ipynb](docs/demo.ipynb).
+- **Docker image:** `docker run --rm -p 5000:5000 ghcr.io/rdxhemadri/fake-news-detection-system:latest`
+  (or use Compose below for production settings).
 
-The result carries `label`, `ai_probability` (0–100), `method`, `reason` and `signals`. It is shown on the result page in its own panel and in the API as `ai_generated`. It never changes the Real/Fake verdict.
+The GitHub Pages demo is served from [`docs/index.html`](docs/index.html) and
+[`docs/demo.js`](docs/demo.js). On a fork, enable **Settings → Pages → Deploy from a branch →
+`main` / `/docs`**. `python scripts/set_github_about.py` sets the About homepage and tries
+to enable Pages.
 
-```bash
-FND_ENABLE_AI_CHECK=false        # turn the whole AI-text check off
-FND_ENABLE_AI_TRANSFORMER=false  # use only the offline heuristic
-FND_AI_MODEL=Hello-SimpleAI/chatgpt-detector-roberta
-```
+## Feature overview
 
-**Be careful with this output.** AI-text detectors have false positives, especially on edited text, short text and text written by non-native English speakers. The heuristic is only a weak style signal. Treat it as a hint, not proof. See [Limitations](#limitations).
-
-## Platform layer
-
-This release adds a claim-level and provenance layer for newsroom and investigator work. Full setup notes are in [`docs/PLATFORM.md`](docs/PLATFORM.md).
-
-Every feature has a free, keyless, open-source default. Paid or hosted models are optional bring-your-own-key (BYOK). You do not need any paid subscription.
-
-| Feature | What it does | Default |
+| Layer | What it does | Default |
 | --- | --- | --- |
-| Claim extraction (`fnd/claims.py`) | Splits text into check-worthy sentences and builds one search query per claim | On |
-| System 1 gatekeeper (`fnd/decision.py`) | Classifies content type (news, satire, opinion, rumour, press release), check-worthiness and evidence stance | On (local heuristic); optional local NLI model, open-source Laya/Kev, or BYOK HTTP endpoint |
-| Debunk-aware web check (`fnd/web_check.py`) | Searches claims and treats a correction or debunk as contradiction instead of support | On |
-| Satire routing | Satire is labelled `Satire`, not forced into `Real` or `Fake` | On |
-| Partial AI-text scoring | Adds `ai_span_ratio` and `flagged_spans` to the separate AI-text result | On |
-| Clickbait signal (`fnd/clickbait.py`) | Separate sensationalism score for the headline and writing style; never changes Real/Fake | On (heuristic); optional local classifier |
-| Provenance (`fnd/provenance.py`) | SHA-256, EXIF/XMP, perceptual hash, C2PA, domain/TLS, keyless fact-check search, open reference lookups and Wayback | Hashes/metadata on; keyless fact-check search on; C2PA optional |
-| Domain reputation (`fnd/reputation.py`) | Free keyless CRED-1 lookup: fake, unreliable, mixed, conspiracy, satire or rumor; not listed means unknown | On (does not block checks) |
-| Local ClaimReview index (`fnd/factcheck_index.py`) | Offline SQLite FTS5 search over the open ClaimReview feed, built with `scripts/build_factcheck_db.py` | Optional file path |
-| Media analysis (`fnd/media.py`) | Image, video and audio hashes, metadata, C2PA and optional detector regions/timestamps | On; ML detector optional |
-| Audit bundles (`fnd/audit.py`) | Hash and optional HMAC signature per check, SQLite/PostgreSQL storage, JSON/Markdown export, `/api/audit/<id>` and `/api/audit/<id>/export` | On; secret and storage optional |
-| API protection (`fnd/security.py`) | API keys and fixed-window rate limits, memory or Redis | Open by default |
+| 1. Live web check (`fnd/web_check.py`) | Searches claims against trusted outlets and fact-checkers; debunks count as contradiction | On (needs internet) |
+| 2. RoBERTa model (`fnd/transformer.py`) | Classifies wording with `hamzab/roberta-fake-news-classification` | On, loads on first use |
+| 3. TF-IDF fallback (`fnd/legacy.py`) | Small scikit-learn model trained on your CSV | On when model files exist |
+| System 1 gatekeeper (`fnd/decision.py`, `fnd/satire.py`) | Trained satire classifier, generic cues fallback, check-worthiness, claim extraction, stance | On |
+| Claim-level search | Searches individual claims, supports local NLI cross-encoder | On; NLI off by default |
+| Separate AI-text check (`fnd/ai_detect.py`) | `Hello-SimpleAI/chatgpt-detector-roberta` + offline heuristic; outputs label, probability, span coverage | On, separate from verdict |
+| Separate clickbait signal (`fnd/clickbait.py`) | Headline style heuristic; optional local classifier | On, separate from verdict |
+| Provenance (`fnd/provenance.py`) | SHA-256, EXIF/XMP, perceptual hash, C2PA, RDAP, keyless fact-check search, open OSINT, Wayback | On |
+| Domain reputation (`fnd/reputation.py`) | Free keyless CRED-1 lookup: fake, unreliable, mixed, conspiracy, satire, rumor | On (does not block checks) |
+| Local ClaimReview index (`fnd/factcheck_index.py`) | Offline SQLite FTS5 search over the open ClaimReview feed | Optional path |
+| Media analysis (`fnd/media.py`) | Hashes, metadata, C2PA and optional detector regions/timestamps for image, video and audio | On; ML detector optional |
+| Audit bundles (`fnd/audit.py`) | Hash + optional HMAC signature, SQLite or PostgreSQL storage, JSON/Markdown export | On |
+| API protection (`fnd/security.py`) | API keys and fixed-window rate limits in memory or Redis | Open by default |
 | System 2 escalation (`fnd/agent.py`) | Second opinion only when confidence is uncertain or sources conflict | Off |
-| Model brain (`fnd/brain/`) | Connects to any local open-weight model (Ollama, vLLM, llama.cpp, LM Studio) or any hosted provider through your own API key. Adds tool calling, retries, key pools, fallback chain, sessions and a CLI. See [`docs/BRAIN.md`](docs/BRAIN.md) | Local Ollama default when the agent is on |
+| Model brain (`fnd/brain/`) | Local-first provider runtime (Ollama, vLLM, llama.cpp, LM Studio) and BYOK hosted providers, tools, retries, key pools, fallback chain, sessions, CLI | Local Ollama when agent is on |
 | Browser extension (`extension/`) | Manifest V3 popup that sends the current page text to `/api/predict` | Load unpacked |
-
-Quick optional setup:
-
-```bash
-pip install -r requirements-platform.txt
-
-export FND_API_KEYS="change-me"                 # require X-API-Key on /api/*
-export FND_RATE_LIMIT_PER_MINUTE=60
-export FND_AUDIT_SECRET="long-random-string"    # sign audit bundles
-export FND_AUDIT_SQLITE_PATH="./data/audits.db"
-# Free keyless fact-check search is on by default. Optional BYOK:
-# export FND_FACT_CHECK_API_KEY="..."           # Google Fact Check Tools API
-# Free offline ClaimReview index (build it once with scripts/build_factcheck_db.py):
-# export FND_FACTCHECK_INDEX="./data/factcheck.db"
-# Free keyless domain reputation (CRED-1) is on by default; set false to skip:
-# export FND_ENABLE_DOMAIN_REPUTATION=true
-# Optional local clickbait classifier (heuristic is the default):
-# export FND_CLICKBAIT_MODEL="ENTUM-AI/distilbert-clickbait-classifier"
-# export FND_REDIS_URL=redis://127.0.0.1:6379/0
-# export FND_DATABASE_URL=postgresql://fnd:fnd@127.0.0.1:5432/fnd
-# export FND_DECISION_PROVIDER=kev              # local open-source Laya/Kev
-# export FND_DECISION_ENDPOINT=http://127.0.0.1:8000
-# Free local System 2 via Ollama (ollama pull qwen3 first):
-# export FND_ENABLE_AGENT=true
-# FND_BRAIN_PROVIDER, FND_BRAIN_MODEL and a fallback chain are optional.
-# Hosted models need your own key (for example OPENROUTER_API_KEY).
-# export FND_WEBHOOK_URL=http://127.0.0.1:8065/hooks/your-id
-
-# Check the model brain:
-python -m fnd.brain providers   # local providers first
-python -m fnd.brain status      # resolved provider, model and tools
-python -m fnd.brain test        # small call to check the connection
-```
-
-Upload a media file in the web UI, or use:
-
-```bash
-curl -s -X POST http://127.0.0.1:5000/api/analyze-media -F "file=@photo.jpg"
-```
-
-## A verified run
-
-These results come from this repository, not from a mock. The machine had `requirements-ml.txt` installed, then the app ran on `127.0.0.1`.
-
-Text about a central bank rate decision, sent to `/api/predict`:
-
-```json
-{"label": "Real", "confidence": 100.0, "method": "RoBERTa deep learning",
- "trail": [{"stage": "web", "status": "miss", "detail": "no matching coverage found"},
-           {"stage": "transformer", "status": "hit", "detail": "Real at 100.0%"}]}
-```
-
-A sensational "miracle cure" text, sent to the same route:
-
-```json
-{"label": "Fake", "confidence": 100.0, "method": "RoBERTa deep learning"}
-```
-
-A live BBC News article (`https://www.bbc.co.uk/news/articles/cm04w2vdw7d0o`), sent as a URL:
-
-```json
-{"label": "Real", "confidence": 100.0, "method": "RoBERTa deep learning"}
-```
-
-The URL run took 6.7 seconds, including the download of the page and the search for coverage. The first run after install took about 2 minutes because the model had to be downloaded (about 500 MB).
-
-The model reports 100% on clear-cut text. That is the model score, not a tested accuracy. Read [Limitations](#limitations).
-
-## Benchmark
-
-We ran 50 items through every stage and the full pipeline: 20 real news items (live RSS titles and summaries from BBC, NPR, The Guardian, Al Jazeera, The Hindu and NDTV, collected 2026-12-18), 20 viral hoaxes (including Indian English and WhatsApp-forward style) and 10 satire pieces. Every result is published, including the misses.
-
-| Stage | Real hits / 20 | Hoax hits / 20 | Satire not flagged Fake / 10 | Total / 50 |
-| --- | ---: | ---: | ---: | ---: |
-| 1. Live web check | 10/20 | 0/20 | 2/10 | 12/50 |
-| 2. RoBERTa | 17/20 | 10/20 | 10/10 | 37/50 |
-| 3. TF-IDF fallback | 7/20 | 0/20 | 8/10 | 15/50 |
-| Full pipeline | 20/20 | 6/20 | 10/10 | 36/50 |
-
-Scoring: a real item is a hit when the stage says `Real`, a hoax is a hit when it says `Fake`, and a satire piece is a hit when it is **not** flagged `Fake` (it is not a factual claim). No answer counts as a miss for Real and Hoax.
-
-What the table shows:
-
-- **RoBERTa was 100% confident and wrong on 5 hoaxes**: H04 (free TATA laptops), H09 (NASA 26 hours of darkness), H14 (Virat Kohli quits cricket), H16 (Chinese plastic rice) and H18 (Google deleting Gmail). Exact text and full table: [benchmark/REPORT.md](benchmark/REPORT.md).
-- **The web stage explains hoaxes too well.** It scores trusted outlets and fact-checkers by word overlap. When a trusted outlet writes about a false claim, it can look like support. On H01 (fake Jio offer), H06 (5G and COVID-19) and H07 (cow urine and COVID-19), the pipeline stopped at the web stage with `Real`. That is why pipeline hoax hits (6/20) are lower than RoBERTa alone (10/20).
-- **Satire is not detected as satire.** RoBERTa only has `Real` and `Fake`, and it called all 10 satire pieces `Real`. Do not treat `Real` as "true"; read the text and the sources.
-- **The TF-IDF fallback is weak on new data** (7/20 Real, 0/20 Hoax). It was trained on only 6,000 rows of a public dataset and exists only as a last resort.
-
-Run it yourself: `python benchmark/run_benchmark.py` (see [benchmark/README.md](benchmark/README.md)).
 
 ## Quick start
 
-You need Python 3.10 or newer. Python 3.10 - 3.12 is best, because PyTorch wheels for newer versions arrive later.
+You need Python 3.10 or newer. Python 3.10–3.12 is the smoothest range for PyTorch wheels.
 
 ```bash
 git clone https://github.com/rdxhemadri/Fake-News-Detection-System.git
@@ -236,318 +153,367 @@ cd Fake-News-Detection-System
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 
-pip install -r requirements-ml.txt  # add the language model
+pip install -r requirements-ml.txt # adds the local language models
 python app.py                      # or: make run
 ```
 
 Open <http://127.0.0.1:5000>.
 
-The Makefile has `make run`, `make test`, `make lint` and `make docker`. No token or cloud account is needed.
+- The first analysis downloads `hamzab/roberta-fake-news-classification` (~500 MB) and the
+  optional AI-text model, then caches them under `HF_HOME`.
+- A light install (`pip install -r requirements.txt`) starts the app, uses offline
+  heuristics and reports missing language stages in `/health`.
+- No token or cloud account is needed for the full local default path.
 
-The RoBERTa model (about 500 MB) downloads on the first analysis and is cached after that. To load it at start-up instead, call it once after launch, or pre-download it:
-
-```bash
-python -c "from transformers import pipeline; pipeline('text-classification', model='hamzab/roberta-fake-news-classification')"
-```
-
-If you only want the light install (no PyTorch), use `pip install -r requirements.txt`. The app starts, the AI-text check uses its offline heuristic, and the Real/Fake language stages report `off` in the health check.
-
-## Try the demo
-
-Three ways to use the project without paying for hosting:
-
-### 1. GitHub Pages (zero backend)
-
-Open <https://rdxhemadri.github.io/Fake-News-Detection-System/>. The page runs the offline stylometric AI-text heuristic in your browser. Your text stays in the browser. It cannot scrape URLs or run RoBERTa.
-
-The page is served from [`docs/index.html`](docs/index.html) and [`docs/demo.js`](docs/demo.js) on the `main` branch. On a fork, enable it in **Settings -> Pages -> Build and deployment -> Source: Deploy from a branch -> Branch: `main`, folder `/docs`**. The helper `python scripts/set_github_about.py` sets the About homepage to this URL and also tries to enable Pages.
-
-### 2. Google Colab (full pipeline, free CPU)
-
-[Open the notebook in Colab](https://colab.research.google.com/github/rdxhemadri/Fake-News-Detection-System/blob/main/docs/demo.ipynb). It clones this repo, installs `requirements-ml.txt` and runs `fnd.detector` on pasted text or a public URL. The first run downloads both models (about 1 GB in total) and can take a few minutes. Later checks take a few seconds.
-
-### 3. Docker image from GHCR (full pipeline, any machine with Docker)
-
-The workflow [`.github/workflows/docker-publish.yml`](.github/workflows/docker-publish.yml) builds `Dockerfile` and pushes the image to `ghcr.io/rdxhemadri/fake-news-detection-system:latest` on each push to `main` and on `v*` tags.
+Useful checks:
 
 ```bash
-docker run --rm -p 5000:5000 ghcr.io/rdxhemadri/fake-news-detection-system:latest
+make run      # start the app
+make test     # pytest
+make lint     # ruff
+make docker   # build the image
 ```
 
-Open <http://127.0.0.1:5000>. The first request downloads the model and caches it inside the container. To keep the cache between runs, add `-v fnd-hf-cache:/home/app/.cache/huggingface`.
+## Production deployment
 
-After the first workflow run, open the package page and set its visibility to **Public** if GitHub created it as private. For a private package, run `docker login ghcr.io` first.
-
-## Run offline
-
-Set `FND_OFFLINE=true` to skip every network call:
+`docker-compose.yml` runs the app behind a local port with Redis for shared rate limits,
+persistent audit storage and a model-cache volume:
 
 ```bash
-FND_OFFLINE=true python app.py
+# Put secrets in .env (never commit it)
+FND_API_KEYS=change-me-long-random
+FND_AUDIT_SECRET=another-long-random-secret
+docker compose up -d --build
+curl -s http://127.0.0.1:5000/livez
+curl -s http://127.0.0.1:5000/readyz
 ```
 
-- The web check is disabled.
-- The RoBERTa model works from the local Hugging Face cache.
-- If the model is not cached, the TF-IDF fallback answers.
+The container runs as a non-root user with one Gunicorn worker (models live in memory
+once per process), four threads, access/error logs to stdout and a graceful shutdown
+timeout. Put Caddy, Nginx or a load balancer in front for TLS, bind only to
+`127.0.0.1`, and set `FND_TRUST_PROXY=true` when one trusted proxy is in front.
 
-To make a machine fully independent, put the model into the cache once while online and ship the cache with the app (`HF_HOME` points at it).
+Production features built in:
 
-## Configuration
-
-Every setting is an environment variable with a safe default. Copy `.env.example` to `.env` and edit it, or export the variables.
-
-| Variable | Default | Meaning |
-| --- | --- | --- |
-| `FND_TRANSFORMER_MODEL` | `hamzab/roberta-fake-news-classification` | Hugging Face model id |
-| `FND_ENABLE_TRANSFORMER` | `true` | Turn the language model on or off |
-| `FND_ENABLE_LEGACY` | `true` | Turn the TF-IDF fallback on or off |
-| `FND_ENABLE_WEB_CHECK` | `true` | Turn the live web check on or off |
-| `FND_ENABLE_AI_CHECK` | `true` | Turn the separate AI-text check on or off |
-| `FND_ENABLE_AI_TRANSFORMER` | `true` | Use the AI-text classifier; `false` uses only the offline heuristic |
-| `FND_AI_MODEL` | `Hello-SimpleAI/chatgpt-detector-roberta` | Hugging Face AI-text model id |
-| `FND_OFFLINE` | `false` | Force offline mode |
-| `FND_MAX_CONTENT_CHARS` | `20000` | Text kept from a long article |
-| `FND_MAX_MODEL_CHARS` | `1500` | Text sent to the model |
-| `FND_MAX_UPLOAD_BYTES` | `2000000` | Largest accepted request |
-| `FND_URL_TIMEOUT` | `10` | Seconds to wait for a news page |
-| `FND_WEB_RESULT_COUNT` | `8` | Search results per check |
-| `FND_CACHE_TTL` | `900` | Seconds a web result stays cached |
-| `FND_ALLOW_PRIVATE_URLS` | `false` | Allow localhost and private IPs (never on a public server) |
-| `FND_HOST` / `FND_PORT` | `127.0.0.1` / `5000` | Bind address |
-| `FND_DEBUG` | `false` | Flask debug mode; keep off in production |
-| `FND_TRUSTED_SOURCES` | see `fnd/config.py` | Comma-separated list of trusted domains |
-| `FND_FACT_CHECKERS` | see `fnd/config.py` | Comma-separated list of fact-checkers |
-| `FND_ENABLE_CLAIMS` / `FND_MAX_CLAIMS` | `true` / `5` | Claim extraction and how many claims to keep |
-| `FND_ENABLE_DECISION` | `true` | System 1 gatekeeper (content type, check-worthiness, stance) |
-| `FND_DECISION_PROVIDER` | `heuristic` | `heuristic`, `laya`, `kev`, `jev` or `http` |
-| `FND_DECISION_ENDPOINT` | empty | HTTP endpoint for the decision provider |
-| `FND_DECISION_MODEL` / `FND_DECISION_API_KEY` | empty | Model name and optional BYOK key for a hosted provider |
-| `FND_ENABLE_NLI` / `FND_NLI_MODEL` | `false` / `cross-encoder/nli-deberta-v3-xsmall` | Free local NLI stance model; needs `requirements-ml.txt` |
-| `FND_ENABLE_PROVENANCE` | `true` | Hashes, metadata, domain and source provenance |
-| `FND_ENABLE_C2PA` | `true` | Inspect C2PA manifests when `c2pa-python` is installed |
-| `FND_FACT_CHECK_API_KEY` | empty | Optional BYOK Google Fact Check Tools API key; empty uses the free keyless search |
-| `FND_FACTCHECK_INDEX` | empty | SQLite index built from the open ClaimReview feed for offline fact-check search |
-| `FND_ENABLE_DOMAIN_REPUTATION` | `true` | Free keyless CRED-1 domain reputation lookup |
-| `FND_DOMAIN_REPUTATION_URL` / `FND_DOMAIN_REPUTATION_FILE` | CRED-1 raw URL / empty | Remote URL or downloaded local copy of `cred1_compact.json` |
-| `FND_ENABLE_CLICKBAIT` / `FND_CLICKBAIT_MODEL` | `true` / empty | Separate clickbait signal; heuristic by default, optional local classifier |
-| `FND_ENABLE_EXTERNAL_OSINT` | `false` | OpenAlex, Crossref and Wikidata lookups |
-| `FND_ENABLE_MEDIA_CHECK` | `true` | Media upload route and analysis |
-| `FND_MEDIA_IMAGE_MODEL` | empty | Optional Hugging Face image classifier |
-| `FND_MEDIA_DETECTOR_ENDPOINT` | empty | Optional HTTP media detector returning regions/timestamps |
-| `FND_MAX_MEDIA_BYTES` | `50000000` | Largest accepted media upload |
-| `FND_ENABLE_AGENT` | `false` | System 2 agent escalation |
-| `FND_AGENT_ENDPOINT` / `FND_AGENT_MODEL` / `FND_AGENT_API_KEY` | empty | Legacy single-endpoint agent settings (Ollama default when enabled) |
-| `FND_BRAIN_PROVIDER` / `FND_BRAIN_MODEL` | empty (auto) | Brain provider (`ollama`, `openrouter`, `anthropic`, ...) and model. See [`docs/BRAIN.md`](docs/BRAIN.md) |
-| `FND_BRAIN_BASE_URL` / `FND_BRAIN_API_KEY` | empty | Optional endpoint and key override for the provider, or a custom endpoint when no provider is set |
-| `FND_BRAIN_FALLBACK` | empty | Comma-separated `provider:model` fallback chain |
-| `FND_BRAIN_MAX_TURNS` / `FND_BRAIN_MAX_RETRIES` / `FND_BRAIN_TIMEOUT` | `4` / `2` / `60` | Tool loop budget, retries per target and request timeout |
-| `FND_BRAIN_SESSION_DB` | empty | SQLite file for brain transcripts |
-| `FND_AUX_PROVIDER` / `FND_AUX_MODEL` | empty (main model) | Side-task model for summaries and rewrites |
-| `FND_API_KEYS` | empty | Comma-separated API keys; empty means open API |
-| `FND_RATE_LIMIT_PER_MINUTE` | `60` | API requests per minute per key or IP; `0` disables |
-| `FND_TRUST_PROXY` | `false` | Read client IP from `X-Forwarded-For` behind a trusted proxy |
-| `FND_REDIS_URL` | empty | Shared web-check cache and rate limiter |
-| `FND_AUDIT_SECRET` | empty | HMAC secret for audit bundle signatures |
-| `FND_AUDIT_SQLITE_PATH` / `FND_DATABASE_URL` | empty | Audit storage (SQLite path or PostgreSQL URL) |
-| `FND_AUDIT_DIR` | empty | Write each audit bundle as a JSON file |
-| `FND_WEBHOOK_URL` / `FND_SLACK_WEBHOOK_URL` | empty | Post a short summary to any JSON webhook (self-hosted or hosted) |
+- **Security headers:** `Content-Security-Policy` (self-hosted assets, no CDN),
+  `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`,
+  `Cross-Origin-Opener-Policy`, HSTS on HTTPS.
+- **Request tracing:** `X-Request-ID` on every response and one structured request log
+  line. Article text and request bodies are not logged.
+- **Probes:** `/livez` (alive), `/readyz` (a Real/Fake engine is ready), `/health`
+  (detailed engine state).
+- **OpenAPI 3.1:** [`docs/openapi.yaml`](docs/openapi.yaml) documents every JSON route,
+  schemas and error responses.
+- **Checklist and runbook:** [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) covers reverse
+  proxy, secrets, volumes, backups, sizing, scaling, warm-up, upgrades and rollback.
 
 ## HTTP API
-
-The form posts to `/predict`. For scripts and other services, use `/api/predict`:
 
 ```bash
 curl -s http://127.0.0.1:5000/api/predict \
   -H 'Content-Type: application/json' \
-  -d '{"text": "The central bank raised the interest rate by 25 basis points on Thursday."}'
+  -d '{"text": "The central bank left interest rates unchanged on Thursday and said inflation remained within its target range."}'
 ```
 
-```json
-{
-  "label": "Real",
-  "confidence": 96.8,
-  "reason": "The language model found wording and structure that are typical of factual reporting.",
-  "method": "RoBERTa deep learning",
-  "evidence": [],
-  "trail": [
-    {"stage": "ai", "status": "info", "detail": "AI-generated (AI likelihood 95.7%, AI text classifier (...))"},
-    {"stage": "web", "status": "skipped", "detail": "live check disabled"},
-    {"stage": "transformer", "status": "hit", "detail": "Real at 96.8%"}
-  ],
-  "truncated": false,
-  "ai_generated": {
-    "label": "AI-generated",
-    "ai_probability": 95.7,
-    "method": "AI text classifier (Hello-SimpleAI/chatgpt-detector-roberta)",
-    "reason": "The AI-text classifier judged the wording as likely AI-generated.",
-    "signals": [
-      "formulaic phrases: furthermore, moreover, in conclusion, it is important to note",
-      "very even sentence lengths (variation 0.33)",
-      "no contractions at all"
-    ]
-  }
-}
+Response fields: `label` (`Real`, `Fake`, `Satire` or `Unknown`), `confidence`, `reason`,
+`method`, `evidence`, `trail`, `ai_generated`, `clickbait`, `content_type`, `claims`,
+`decision`, `conflict`, `provenance`, `audit`. Send `{"url": "https://..."}` instead of
+`text` to scrape a public page.
+
+```bash
+# Analyse a media file
+curl -s -X POST http://127.0.0.1:5000/api/analyze-media -F "file=@photo.jpg"
+
+# Fetch and verify an audit record, or export it
+curl -s http://127.0.0.1:5000/api/audit/<id>
+curl -s "http://127.0.0.1:5000/api/audit/<id>/export?format=md" -o audit.md
 ```
 
-This sample comes from a real offline run (`FND_OFFLINE=true`, `FND_ENABLE_WEB_CHECK=false`) on an AI-style paragraph. The main verdict (`Real`) and the separate AI-text result (`AI-generated`) come from independent models.
+When `FND_API_KEYS` is set, `/api/*` requires `X-API-Key: <key>` or
+`Authorization: Bearer <key>`. Rate-limited responses return `429` with `X-RateLimit-*`
+and `Retry-After` headers. Status codes: `200`, `401`, `404`, `413`, `422`, `429`, `503`,
+`500`. Full schema: [`docs/openapi.yaml`](docs/openapi.yaml) and
+[`docs/PLATFORM.md`](docs/PLATFORM.md).
 
-Send `{"url": "https://..."}` instead of `text` to analyse a page.
+## Benchmark and evaluation
 
-The response also includes `content_type`, `claims`, `decision`, `conflict`, `clickbait`, `provenance` and the signed `audit` bundle. `ai_generated` now also has `ai_span_ratio` and `flagged_spans`. Use `POST /api/analyze-media` for image, video or audio files. Use `GET /api/audit/<id>` to fetch a stored bundle, and `GET /api/audit/<id>/export` (or `?format=md`) to download the audit as JSON or a newsroom Markdown report. Full details: [`docs/PLATFORM.md`](docs/PLATFORM.md).
+We rerun the 50-item benchmark on **2026-12-20** with the current pipeline: 20 real news
+items (RSS titles and summaries collected 2026-12-18 from BBC, NPR, The Guardian, Al
+Jazeera, The Hindu and NDTV), 20 viral hoaxes and 10 satire pieces. Every result is
+published, including misses.
 
-With `FND_API_KEYS` set, `/api/*` requires `X-API-Key: <key>` or `Authorization: Bearer <key>`. Rate-limited responses return `429` with `X-RateLimit-*` and `Retry-After` headers.
+| Stage | Real hits / 20 | Hoax hits / 20 | Satire not flagged Fake / 10 | Total / 50 |
+| --- | ---: | ---: | ---: | ---: |
+| 1. Live web check | 6/20 | 2/20 | 1/10 | 9/50 |
+| 2. RoBERTa | 17/20 | 10/20 | 10/10 | 37/50 |
+| 3. TF-IDF fallback | 7/20 | 0/20 | 8/10 | 15/50 |
+| Full pipeline | 16/20 | 11/20 | 9/10 | 36/50 |
 
-Status codes: `200` verdict returned, `401` bad or missing API key, `422` bad input or unreadable URL, `413` body too large, `429` rate limit, `404` unknown route, `503` media check disabled, `500` internal error.
+Scoring: a real item is a hit when the stage says `Real`, a hoax is a hit when it says `Fake`,
+and a satire piece is a hit when it is **not** flagged `Fake` (it is not a factual claim).
+No answer counts as a miss for Real and Hoax.
 
-`GET /health` returns the state of each engine:
+What this run shows:
 
-```json
-{
-  "status": "ok",
-  "version": "0.2.0",
-  "offline_mode": false,
-  "engines": {"web": "ready", "transformer": "lazy", "legacy": "missing", "ai": "lazy"}
-}
+- **The full pipeline scored 36/50**: 16/20 real, 11/20 hoax and 9/10 satire. The System 1
+  gate caught 8 of the 10 satire pieces; S09 fell through to `Real` (a hit under the rule),
+  and S10 was flagged `Fake` by the live web stage (a miss).
+- **One serious real news item (R09) was still flagged as satire** by the classifier. Three
+  real items (R15, R17, R19) were called `Fake` by RoBERTa. This is the main cost of a
+  style-based gate and the reason the classifier threshold favours precision.
+- **RoBERTa was 100% confident and wrong on 5 hoaxes**: H04 (free TATA laptops), H09 (NASA
+  26 hours of darkness), H14 (Virat Kohli quits cricket), H16 (Chinese plastic rice) and H18
+  (Google deleting Gmail). Exact text and the full table: [`benchmark/REPORT.md`](benchmark/REPORT.md).
+- **The live web stage is unreliable on its own** (9/50 in this run). Trusted-outlet overlap
+  can look like support: in the full pipeline, H12, H14 and H15 stopped at live web
+  verification with `Real`, while 4 other hoaxes were correctly caught there. The standalone
+  web-stage column in the table scored 2/20 on hoaxes because it runs a different direct
+  check; live search results also vary by day.
+- **The TF-IDF fallback remains weak on new data** (7/20 Real, 0/20 Hoax). It is a last
+  resort trained on 6,000 rows of a public dataset, not a primary detector.
+
+![Benchmark hits by stage and category](docs/assets/benchmark-stages.svg)
+
+**Read this as failure analysis, not an accuracy claim.** The live web stage depends on
+search results on the day of the run, Real news comes from one day of feeds, and 50 items
+is a small sample. Full per-item table and the 100%-confident mistakes:
+[`benchmark/REPORT.md`](benchmark/REPORT.md). Method and dataset notes:
+[`benchmark/README.md`](benchmark/README.md).
+
+## Satire classifier
+
+Satire is not a factual claim. Earlier releases used regex cues tailored to the benchmark;
+those specific cues are removed. `fnd/satire.py` now loads a small trained TF-IDF
+unigram+bigram logistic regression model from `models/satire_model.json.gz`. Scoring is
+plain Python, so runtime needs no scikit-learn or torch. Only generic cues remain as a
+fallback when the model is missing.
+
+- **Training data:** open CC BY 4.0 News Headlines Dataset for Sarcasm Detection (The
+  Onion vs HuffPost) plus 68 curated examples in `data/satire_train_extra.jsonl`
+  (40 satire, 28 non-satire).
+- **Held-out set:** `benchmark/heldout.jsonl` (12 satire, 6 news-style, 6 hoax-style) was
+  written separately and is never used in training or threshold selection.
+- **Threshold:** chosen on validation data only (`0.490` in the current model), with a
+  precision floor so real news is not easily labelled satire.
+
+![Satire classifier evaluation: precision, recall and F1 on held-out and headline test sets](docs/assets/satire-eval.svg)
+
+On the held-out set, the combined gate reached **0.667 accuracy, 0.833 precision, 0.417
+recall and 0.556 F1**: it caught 5 of 12 satire items with 1 false positive. Generic cues
+alone caught 0 satire items. On the larger Onion/HuffPost headline test split (2,862
+items), the same model reaches **0.856 accuracy, 0.839 precision, 0.864 recall and 0.851
+F1** (ROC AUC 0.933). Recall on in-domain satire is modest because the threshold favours
+precision; that is an honest limitation, not a general accuracy claim. In the 50-item
+benchmark, R09 was the one real item flagged as satire by the gate.
+
+Per-item held-out results and limits: [`benchmark/SATIRE.md`](benchmark/SATIRE.md). Raw
+metrics: [`models/satire_metrics.json`](models/satire_metrics.json). Reproduce:
+
+```bash
+curl -sL https://raw.githubusercontent.com/rishabhmisra/News-Headlines-Dataset-For-Sarcasm-Detection/master/Sarcasm_Headlines_Dataset.json \
+  -o data/sarcasm_headlines.jsonl
+python training/train_satire.py --dataset data/sarcasm_headlines.jsonl \
+  --extra data/satire_train_extra.jsonl --heldout benchmark/heldout.jsonl
+python benchmark/eval_satire.py
 ```
 
-`status` is `degraded` with HTTP 503 when no Real/Fake engine can answer. The auxiliary `ai` check is listed but does not count for readiness.
+## Configuration
 
-## Train the fallback model
+Every setting is an environment variable with a safe default. Copy
+[`.env.example`](.env.example) to `.env` and edit it. Common settings:
 
-The TF-IDF fallback needs `model.pkl` and `vector.pkl`. Earlier versions of this repository used those files but never published them, so the stage always failed. Create them from a CSV with `text` and `label` columns (`1` = fake, `0` = real):
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `FND_TRANSFORMER_MODEL` | `hamzab/roberta-fake-news-classification` | Local RoBERTa model id |
+| `FND_AI_MODEL` | `Hello-SimpleAI/chatgpt-detector-roberta` | Separate AI-text model id |
+| `FND_ENABLE_WEB_CHECK` / `FND_OFFLINE` | `true` / `false` | Live claim check; offline blocks all network calls |
+| `FND_ENABLE_SATIRE_CLASSIFIER` / `FND_SATIRE_MODEL_PATH` | `true` / bundled model | Trained satire scorer |
+| `FND_ENABLE_CLICKBAIT` / `FND_CLICKBAIT_MODEL` | `true` / heuristic | Separate clickbait signal |
+| `FND_ENABLE_NLI` / `FND_NLI_MODEL` | `false` / `cross-encoder/nli-deberta-v3-xsmall` | Optional local NLI stance model |
+| `FND_ENABLE_DOMAIN_REPUTATION` | `true` | Free keyless CRED-1 lookup |
+| `FND_FACTCHECK_INDEX` | empty | Offline SQLite ClaimReview index |
+| `FND_MAX_CONTENT_CHARS` / `FND_MAX_MODEL_CHARS` | `20000` / `1500` | Input and model text limits |
+| `FND_MAX_UPLOAD_BYTES` / `FND_MAX_MEDIA_BYTES` | `2000000` / `50000000` | Request and media limits |
+| `FND_API_KEYS` | empty (open API) | Comma-separated API keys for `/api/*` |
+| `FND_RATE_LIMIT_PER_MINUTE` / `FND_REDIS_URL` | `60` / empty | Shared rate limiting |
+| `FND_AUDIT_SECRET` / `FND_AUDIT_SQLITE_PATH` | empty | Signed audit bundles and persistent store |
+| `FND_SECURITY_HEADERS` / `FND_REQUEST_LOGGING` | `true` / `true` | Production HTTP hardening |
+| `FND_TRUST_PROXY` | `false` | Trust one reverse-proxy hop |
+| `FND_DECISION_PROVIDER` / `FND_DECISION_ENDPOINT` | `heuristic` / empty | System 1 heuristic, local open-source server or BYOK HTTP |
+| `FND_BRAIN_PROVIDER` / `FND_BRAIN_MODEL` / `FND_BRAIN_FALLBACK` | auto | Model brain providers and fallback chain; see [`docs/BRAIN.md`](docs/BRAIN.md) |
+| `FND_WEBHOOK_URL` / `FND_SLACK_WEBHOOK_URL` | empty | Optional verdict notifications |
+
+The complete table with provider and model-brain variables is in the repository's
+`.env.example` and [`docs/PLATFORM.md`](docs/PLATFORM.md).
+
+## Model brain and optional systems
+
+- **Model brain (`fnd/brain/`):** local-first provider runtime with Ollama, vLLM,
+  llama.cpp and LM Studio profiles, BYOK hosted providers, tool calling, retries, key
+  pools, fallback chains, SQLite sessions and a small CLI (`python -m fnd.brain status`).
+  See [`docs/BRAIN.md`](docs/BRAIN.md).
+- **System 2 agent:** optional second opinion only when confidence is uncertain or sources
+  conflict. Off by default; use a local model through the brain.
+- **Media checks:** hashes, metadata, C2PA and optional remote/local detectors. Video and
+  audio deepfake models are not bundled.
+- **Browser extension:** Manifest V3 popup in [`extension/`](extension/); load unpacked.
+- **Free models and GPUs:** [`docs/FREE_MODELS.md`](docs/FREE_MODELS.md) lists free
+  training and model options. [`training/README.md`](training/README.md) has recipes for
+  TF-IDF, satire, encoder fine-tuning and running a local System 1 server.
+
+## Training
+
+Train the TF-IDF fallback from a CSV with `text` and `label` (`1` fake, `0` real):
 
 ```bash
 pip install -r requirements-ml.txt
 python train.py --data data/news.csv --download-nltk
 ```
 
-The script writes `model.pkl`, `vector.pkl` and `metrics.json`, prints the accuracy and the F1 score, and reloads the files through the app code path as a last check.
-
-Training and inference use the same `legacy_preprocess` function, so the results match. Keep the pickle files out of git; they are in `.gitignore`.
-
-## Docker
-
-Pull the published image (built by [`.github/workflows/docker-publish.yml`](.github/workflows/docker-publish.yml)):
-
-```bash
-docker run --rm -p 5000:5000 ghcr.io/rdxhemadri/fake-news-detection-system:latest
-```
-
-Or build it locally:
-
-```bash
-docker build -t fake-news-detector .
-docker run --rm -p 5000:5000 -e FND_DEBUG=false fake-news-detector
-```
-
-`gunicorn` is part of `requirements.txt`, so the image starts without extra steps. The container listens on port 5000, runs one Gunicorn worker because the model lives in memory once per process, and has a health check on `/health`. To keep the Hugging Face model cache between containers, add `-v fnd-hf-cache:/home/app/.cache/huggingface`.
+The script writes `model.pkl`, `vector.pkl` and `metrics.json` (gitignored), prints
+accuracy and F1, and reloads the files through the app code path. For the satire model,
+see [Satire classifier](#satire-classifier). Training and inference share preprocessing,
+so results match at runtime.
 
 ## Project layout
 
 ```
 app.py                  entry point for `python app.py` and Gunicorn
-train.py                trains the TF-IDF fallback
+train.py                TF-IDF fallback training
 fnd/
-  config.py             settings from environment variables
-  text_utils.py         cleaning, similarity, sentence-aware truncation
-  scraper.py            URL safety check and article extraction
-  claims.py             claim extraction and check-worthiness scoring
-  decision.py           System 1 gatekeeper (heuristic, local NLI or Laya/Kev/Jev HTTP)
-  nli.py                optional local NLI evidence stance model
-  web_check.py          claim-level trusted sources, fact-checkers, stance and cache
-  transformer.py        RoBERTa stage, loaded on first use
-  legacy.py             TF-IDF stage
-  ai_detect.py          separate AI-generated text check with span coverage
-  provenance.py         hashes, metadata, C2PA, domain/TLS and fact-check lookups
-  media.py              image, video and audio analysis with optional detectors
-  audit.py              signed audit bundles and SQLite/PostgreSQL storage
+  config.py             environment settings
+  app.py                Flask routes, probes, security headers, request IDs
+  detector.py           pipeline, verdict, engine status
+  decision.py           System 1 gatekeeper, generic satire cues
+  satire.py             pure-Python trained satire scorer
+  claims.py             claim extraction and check-worthiness
+  web_check.py          claim-level trusted sources, fact-checkers, stance, cache
+  nli.py                optional local NLI stance model
+  factcheck_index.py    local SQLite ClaimReview FTS index
+  transformer.py        RoBERTa stage (lazy load)
+  legacy.py             TF-IDF fallback
+  ai_detect.py          separate AI-text check with span coverage
+  clickbait.py          separate clickbait signal
+  provenance.py         hashes, metadata, C2PA, OSINT, fact-check lookups
+  reputation.py         free CRED-1 domain reputation
+  media.py              image, video, audio analysis
+  audit.py              signed audit bundles and storage
   security.py           API keys and rate limiting
   cache.py              memory or Redis TTL cache
-  agent.py              optional System 2 escalation on the brain runtime
-  brain/                model brain: provider profiles, runtime resolver, client,
-                        tools, prompt tiers, agent loop, sessions, aux client, CLI
-  webhooks.py           optional generic/Slack webhook notification
-  detector.py           pipeline, verdict object, engine status
-  app.py                Flask app factory and routes
-templates/              index, result and error pages
-static/                 shared CSS and JavaScript
-benchmark/              50-item dataset, runner, raw results and REPORT.md
-scripts/                helper script for GitHub metadata and demo recording
-docs/                   screenshots, demo GIF, GitHub Pages demo, Colab notebook, PLATFORM.md, BRAIN.md
-extension/              Manifest V3 browser extension (load unpacked)
-.github/workflows/      CI, release and GHCR Docker publish workflows
-.devcontainer/          GitHub Codespaces dev environment
-SUPPORT.md              where to ask for help
-CITATION.cff            citation metadata for research use
-AGENTS.md               short rules for AI coding agents
-tests/                  pytest suite, no network and no torch needed
+  agent.py              optional System 2 escalation
+  brain/                model brain providers, tools, loop, sessions, CLI
+  webhooks.py           generic/Slack notifications
+models/                 satire model + metrics
+templates/ static/      clean no-CDN UI (base, macros, CSS, JS, SVG sprite)
+benchmark/              50-item dataset, runner, held-out satire set, REPORT.md, SATIRE.md
+data/                   curated satire training examples (other data is gitignored)
+training/               satire and encoder training scripts, System 1 server, recipes
+scripts/                demo recorder, docs asset generator, helper scripts
+docs/                   deployment, OpenAPI, platform/brain/review docs, assets, demos
+extension/              Manifest V3 browser extension
+tests/                  pytest suite with fakes (no key, no network, no torch)
+.github/workflows/      CI, release and GHCR publish workflows
 ```
 
-## Tests
+## Tests and checks
 
 ```bash
 pip install -r requirements-dev.txt
-pytest
+pytest                      # fast suite: injected fakes, no network, no torch needed
+ruff check .                # style
+pytest --cov=fnd            # coverage
 ```
 
-The suite runs without an internet connection and without PyTorch: the model and the search function are replaced by test doubles. It covers the URL guard, the search scoring, the stage order and every route.
+The suite covers the URL guard, claim extraction, search scoring, satire gate and model
+fallback, stage order, production headers/probes, audit verification, media hashing, the
+brain tool loop and every route. CI runs on Python 3.10, 3.11 and 3.12.
 
-```bash
-ruff check .        # style
-pytest --cov=fnd    # coverage
-```
+## Documentation
+
+- [Architecture diagram](docs/assets/architecture.svg) · [Benchmark report](benchmark/REPORT.md)
+  · [Satire held-out evaluation](benchmark/SATIRE.md)
+- [Production deployment guide](docs/DEPLOYMENT.md) · [OpenAPI spec](docs/openapi.yaml)
+  · [Platform reference](docs/PLATFORM.md)
+- [Model brain](docs/BRAIN.md) · [Deep review](docs/REVIEW.md)
+  · [Free models, GPUs and datasets](docs/FREE_MODELS.md)
+- [Training recipes](training/README.md) · [Roadmap](ROADMAP.md)
+  · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Support](SUPPORT.md)
 
 ## Limitations
 
-Be honest about what this tool cannot do:
-
-- **Domain, not truth.** The model was trained on one English dataset (`clmentbisaillon/fake-and-real-news-dataset`). It picks up style, not facts, and its accuracy on that dataset does not carry over to new domains, other languages or satire.
-- **Stance detection is still a heuristic by default.** Claim-level search and debunk cues reduce false support, but they are not a trained NLI model. Turn on the free local NLI model (`FND_ENABLE_NLI=true`), connect Laya, Kev, Jev or another provider, and read the evidence links.
-- **Search quality is limited** by the search backend, rate limits and the wording of each claim query.
-- **Provenance is optional and partial.** C2PA needs `c2pa-python`; domain age needs `python-whois`. Fact-check search is free and keyless by default; a Google Fact Check key is optional BYOK. Domain reputation comes from the free CRED-1 negative-signal list: a domain that is not listed is unknown, not proven reliable. The open ClaimReview feed is about 200 MB, so live search uses `ddgs` unless you build the local index. A missing C2PA manifest is common and is not proof of manipulation.
-- **Media ML detection is not bundled.** The app ships deterministic hashes, metadata and C2PA. Configure a local image model or a remote detector for deepfake scores, regions and timestamps. Video and audio models are not included.
-- **System 2 agent is optional.** It runs on the model brain: a local open-weight model through Ollama by default when enabled, or a hosted provider with your own key. It is off by default, can be wrong, and should not be treated as a source of truth. See [`docs/BRAIN.md`](docs/BRAIN.md).
-- **Audit bundles are only tamper-evident with a secret.** Without `FND_AUDIT_SECRET`, anyone can recompute the hash. Keep the secret on the server.
-- **API keys and rate limits are off by default** for local use. Turn them on before a public deployment.
-- **Benchmark numbers are from the previous release.** `benchmark/REPORT.md` predates claim-level verification and satire routing. Rerun `python benchmark/run_benchmark.py` to publish fresh numbers.
-- **AI-text check is a weak signal.** AI-text classifiers make false-positive and false-negative mistakes. In our own test, the classifier called a neutral, four-sentence news paragraph `AI-generated` with 94.8% likelihood. The offline heuristic is weaker still. A second AI tool can also polish human writing so the style looks generated. Do not use this label as proof of cheating or fraud.
-- **Benchmark is small.** The 50-item [benchmark](benchmark/REPORT.md) is for finding failure modes, not for claiming a general accuracy. Real items come from live RSS feeds on one day, and the TF-IDF fallback used only 6,000 training rows.
-- **Not a verdict.** Treat the output as a hint and a starting point for reading. Nothing here replaces a human fact-checker.
-- **Single process by default.** The result cache and rate limiter live in memory unless `FND_REDIS_URL` is set. Audit bundles live in memory unless `FND_AUDIT_SQLITE_PATH` or `FND_DATABASE_URL` is set.
+- **Domain, not truth.** RoBERTa was trained on one English dataset
+  (`clmentbisaillon/fake-and-real-news-dataset`). It captures style, not facts. Its score
+  is not a calibrated probability.
+- **The benchmark is small and single-day.** The 50-item run, the 24-item held-out set
+  and the headline test split are sanity checks and failure analyses, not general accuracy
+  claims. Live search results vary by day.
+- **Satire recall is modest by design.** The classifier keeps precision high; in the
+  held-out set it caught 5 of 12 satire items with 1 false positive. A missed satire still
+  goes through the normal check. More in-domain data and multilingual models are needed.
+- **Stance detection is heuristic by default.** Claim-level search and debunk cues reduce
+  false support. Enable the local NLI model or connect a local System 1 provider and read
+  the evidence links.
+- **Provenance is partial.** C2PA needs `c2pa-python`; domain age needs `python-whois`. A
+  missing C2PA manifest is common and is not proof of manipulation. CRED-1 is a
+  negative-signal list: not listed means unknown, not reliable.
+- **Media ML detection is not bundled.** Deterministic hashes, metadata and C2PA ship by
+  default. Image models, video/audio deepfake models and region localisation need extra
+  configuration; see [`training/README.md`](training/README.md).
+- **AI-text detection is a weak signal.** Classifiers and heuristics make false-positive
+  and false-negative mistakes; polished human writing can look generated. The label never
+  changes the Real/Fake verdict and is not proof of cheating or fraud.
+- **Audit bundles are tamper-evident only with a secret.** Without `FND_AUDIT_SECRET`,
+  anyone can recompute the hash. Keep the secret on the server.
+- **Single process by default.** The result cache and rate limiter live in memory unless
+  `FND_REDIS_URL` is set. Audit bundles live in memory unless `FND_AUDIT_SQLITE_PATH` or
+  `FND_DATABASE_URL` is set.
+- **Not a verdict.** Nothing here replaces a human fact-checker, editor or legal review.
 
 ## Roadmap
 
-See [ROADMAP.md](ROADMAP.md) for the full plan, the ownership map and a list of good first issues. The next priorities are:
+See [ROADMAP.md](ROADMAP.md) for the full plan, ownership map and good first issues.
+Priorities now:
 
-- [ ] Rerun the benchmark after claim-level verification and add a held-out split
-- [ ] Train a satire classifier instead of benchmark-specific regex cues
-- [ ] Cross-encoder/NLI re-ranking of search evidence (connect DeBERTa or a System 1 provider)
+- [x] Rerun the benchmark after claim-level verification and add a held-out split
+- [x] Train a satire classifier instead of benchmark-specific regex cues
+- [x] Show clickbait and AI-span signals in the HTML result page
+- [ ] More in-domain and multilingual satire/evidence data (expand the held-out set)
+- [ ] Cross-encoder/NLI re-ranking of search evidence enabled by default
 - [ ] Audio/video deepfake wrappers and a self-hosted reverse-image hash index
-- [ ] Language detection and multilingual models (mDeBERTa or XLM-R)
-- [ ] Batch API, durable webhook retries and a Slack/Mattermost slash command
-
-## Deep review, free models and training
-
-- [Deep review: gaps, priorities and newsroom scale](docs/REVIEW.md)
-- [Free models, free GPUs, datasets and licenses](docs/FREE_MODELS.md)
-- [Training and fine-tuning recipes](training/README.md) (no subscription or own GPU needed)
+- [ ] Batch API, durable webhook retries and chat/slash-command integrations
+- [ ] Confidence calibration (reliability diagrams / ECE) on the benchmark
 
 ## Contributing
 
-Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first. For a security problem, follow [SECURITY.md](SECURITY.md) and do not open a public issue. Need help first? Read [SUPPORT.md](SUPPORT.md).
+Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first. For a
+security problem, follow [SECURITY.md](SECURITY.md) and do not open a public issue. Need
+help? Read [SUPPORT.md](SUPPORT.md).
 
-Good first issues are listed in [ROADMAP.md](ROADMAP.md#good-first-issues-small-scoped-no-gpu-needed). Pull requests get automatic area labels, and first-time contributors get a short welcome message. You can start in GitHub Codespaces with the badge at the top. The dev container installs the test dependencies and forwards port 5000. Locally, run `make check` to run lint and tests together, or `make hooks` to install the optional pre-commit hook. Maintainers publish releases with the **Release** workflow (`.github/workflows/release.yml`) by tag `v*` or by manual run.
+Good first issues are in [ROADMAP.md](ROADMAP.md#good-first-issues-small-scoped-no-gpu-needed).
+Pull requests get automatic area labels, and first-time contributors get a welcome
+message. Start in GitHub Codespaces from the badge above, or locally with `make check`
+(lint + tests) and `make hooks` (optional pre-commit hook). Maintainers publish releases
+with the **Release** workflow by `v*` tag or manual run.
 
-## Sponsor this project
+## Sponsor
 
-Fake News Detection System is free and open source under the MIT License, with no paid tier or locked features.
-
-If this tool saves your team time or you want to support open misinformation research, evaluation datasets, and multilingual support, 
-you can sponsor development via the **Sponsor** button at the top of this repository. 
-Organizations that need a formal invoice or fiscal-host receipt can open an issue to coordinate sponsorship.
+Fake News Detection System is free and open source under the MIT License, with no paid
+tier or locked features. If it saves your team time, or you want to support open
+misinformation research, evaluation datasets and multilingual support, use the **Sponsor**
+button at the top of the repository. Organizations that need an invoice or fiscal-host
+receipt can open an issue to coordinate.
 
 ## License
 
 MIT, see [LICENSE](LICENSE).
 
-The RoBERTa model and the training dataset have their own licenses. Check them before commercial use.
+Models and datasets have their own licenses:
+
+- `hamzab/roberta-fake-news-classification` and `Hello-SimpleAI/chatgpt-detector-roberta`
+  follow their Hugging Face model cards.
+- News Headlines Dataset for Sarcasm Detection (The Onion vs HuffPost) is CC BY 4.0.
+- CRED-1 and the open ClaimReview feed follow their respective open licenses.
+- The TF-IDF fallback uses `GonzaloA/fake_news` (`clmentbisaillon/fake-and-real-news-dataset`);
+  check its license before commercial use.
+
+Check every model and dataset license before commercial use.

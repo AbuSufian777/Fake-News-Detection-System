@@ -76,6 +76,51 @@ def test_gatekeeper_detects_satire_and_keeps_real_news_normal():
     assert news.content_type == "news_report"
 
 
+def test_satire_classifier_model_and_injected_gate():
+    from fnd.satire import SatireClassifier
+
+    classifier = SatireClassifier()
+    assert classifier.available is True
+    probability = classifier.probability("The ministry announced a new policy on Monday.")
+    assert probability is not None
+    assert 0.0 <= probability <= 1.0
+    assert 0.0 < classifier.threshold() < 1.0
+
+    class FakeClassifier:
+        method = "Fake trained classifier"
+
+        def probability(self, text):
+            return 0.93 if "parrot" in text else 0.05
+
+        def threshold(self):
+            return 0.5
+
+    gatekeeper = SystemOneGatekeeper(
+        Settings(enable_satire_classifier=False,
+                 satire_model_path="missing-model.json.gz"),
+        satire_classifier=FakeClassifier(),
+    )
+    satire = gatekeeper.classify_content("Officials appoint a parrot to review road repairs.")
+    assert satire.content_type == "satire_parody"
+    assert satire.method == "Fake trained classifier"
+    news = gatekeeper.classify_content(
+        "The city council approved the new budget on Monday after a long debate."
+    )
+    assert news.content_type == "news_report"
+
+
+def test_missing_satire_model_falls_back_to_generic_cues():
+    from fnd.satire import SatireClassifier
+
+    classifier = SatireClassifier("missing-model.json.gz")
+    assert classifier.available is False
+    assert classifier.probability("anything") is None
+    gatekeeper = SystemOneGatekeeper(Settings(enable_satire_classifier=True,
+                                             satire_model_path="missing-model.json.gz"))
+    decision = gatekeeper.classify_content("The city council approved the new budget on Monday.")
+    assert decision.content_type == "news_report"
+
+
 def test_satire_is_not_forced_into_real_or_fake():
     settings = Settings(enable_web_check=False)
     detector = Detector(settings, transformer=FakeModel("Fake", 99.0))

@@ -1,6 +1,5 @@
-# CPU image. The model is downloaded at first request and cached in the image
-# only if you warm it up, see the README.
-FROM python:3.15-slim
+# CPU image. Models are downloaded on first use and cached in the HF_HOME volume.
+FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -19,13 +18,18 @@ RUN pip install --no-cache-dir -r requirements-ml.txt
 
 COPY . .
 
-RUN useradd --create-home app && chown -R app:app /app
+RUN useradd --create-home app \
+    && mkdir -p /home/app/.cache/huggingface /app/audit \
+    && chown -R app:app /app /home/app/.cache
 USER app
 
 EXPOSE 5000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-    CMD curl -fsS http://127.0.0.1:5000/health || exit 1
+    CMD curl -fsS http://127.0.0.1:5000/livez || exit 1
 
-# One worker: the model lives in memory and each extra worker copies it.
-CMD ["gunicorn", "--workers", "1", "--threads", "4", "--timeout", "120", "--bind", "0.0.0.0:5000", "app:app"]
+# One worker: each extra worker keeps its own copy of the models in memory.
+CMD ["gunicorn", "--workers", "1", "--threads", "4", "--timeout", "120", \
+     "--graceful-timeout", "30", "--keep-alive", "5", \
+     "--access-logfile", "-", "--error-logfile", "-", \
+     "--bind", "0.0.0.0:5000", "app:app"]

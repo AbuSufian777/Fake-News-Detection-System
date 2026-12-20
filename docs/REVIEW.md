@@ -8,6 +8,15 @@ open model tooling.
 This is an honest engineering review, not marketing. It separates what the
 repo already does well from what is still missing.
 
+> **Update 2026-12-20:** The P0 evaluation items below are now addressed: the
+> benchmark was rerun and published in `benchmark/REPORT.md` (2026-12-20),
+> benchmark-specific satire regex cues were replaced by a trained classifier
+> (`fnd/satire.py`, `models/satire_model.json.gz`) with generic cues only as a
+> fallback, a frozen 24-item held-out satire set was added
+> (`benchmark/heldout.jsonl`, results in `benchmark/SATIRE.md`), and production
+> hardening (security headers, request IDs, probes, OpenAPI, deployment guide)
+> was added. Remaining gaps are listed after each section.
+
 ## 1. What is already strong
 
 - **Free-first architecture.** Every feature has a keyless default: heuristic
@@ -17,7 +26,9 @@ repo already does well from what is still missing.
   check-worthiness, `fnd/web_check.py` searches per claim, and a correction
   from a fact-checker flips the result to `Fake` instead of counting as support.
 - **Satire is not forced into Real/Fake.** `fnd/decision.py` routes satire to
-  its own `Satire` label before any truth search.
+  its own `Satire` label before any truth search, using a trained pure-Python
+  classifier plus a small set of generic cues as a fallback. A separate
+  held-out set is published in `benchmark/SATIRE.md`.
 - **Audit bundles.** `fnd/audit.py` hashes and optionally HMAC-signs every
   verdict, stores it in SQLite or PostgreSQL, and now exports JSON or Markdown.
 - **Model brain harness.** `fnd/brain/` has provider profiles, local-first
@@ -31,21 +42,25 @@ repo already does well from what is still missing.
 
 ### 2.1 Benchmark and evaluation
 
-1. **The benchmark is stale.** `benchmark/REPORT.md` predates claim-level
-   checks and satire routing. Rerun `python benchmark/run_benchmark.py` after
-   network tests and publish new numbers. The old table is useful only to
-   show failure modes.
+1. **The benchmark was stale; it is now rerun (2026-12-20).** The fresh
+   report uses the current pipeline and prints the exact numbers, including
+   failure cases. Live web results still vary by day; the report is a failure
+   analysis, not a stable score.
 2. **The benchmark is small and single-day.** 50 items (20 real, 20 hoax,
    10 satire) from one day of RSS feeds. It cannot support claims about
    general accuracy.
-3. **Tuning risk on satire.** The satire regex in `fnd/decision.py` contains
-   phrases that match specific benchmark items (for example "naukri quota",
-   "recalls the moon", "unverified message"). This is overfitting. Replace
-   the specific idioms with a small trained satire/parody classifier or an
-   NLI/System 1 question, and keep generic patterns only as a fallback.
-4. **No held-out split.** `benchmark/dataset.jsonl` is used both to inspect
-   failure modes and judge fixes. Add a frozen held-out set that contributors
-   cannot tune against.
+3. **Satire tuning risk is reduced, not gone.** The specific benchmark idioms
+   were removed from the generic cue list, and a trained TF-IDF logistic
+   regression classifier now handles satire (`fnd/satire.py`). It is trained
+   on open Onion/HuffPost headlines plus 68 curated examples. Held-out recall
+   is modest (see `benchmark/SATIRE.md`) because the threshold favours
+   precision: in the 50-item benchmark, one serious news item (R09) is still
+   flagged as satire. More in-domain training data and a multilingual model
+   are needed.
+4. **Held-out split added.** `benchmark/heldout.jsonl` (24 items: 12 satire,
+   6 news-style, 6 hoax-style) is not used in training and is evaluated in
+   `benchmark/SATIRE.md`. It is still small; grow it with independent
+   contributors and keep it frozen.
 5. **No calibration.** Confidence numbers are raw model scores or fixed
    formula outputs. Add a reliability diagram / expected calibration error on
    the benchmark before showing percentages to journalists.
@@ -196,11 +211,12 @@ Next actions for the maintainer (needs repo admin, not code):
 
 ### P0 (do next, high value, free)
 
-- Rerun and publish a fresh benchmark; add a held-out split.
-- Replace benchmark-specific satire regex idioms with a trained model.
+- [done] Rerun and publish a fresh benchmark; add a held-out split.
+- [done] Replace benchmark-specific satire regex idioms with a trained model.
+- [done] Show clickbait and AI-span signals in the HTML result page.
 - Rerun with 3-5 claims per article and NLI stance enabled in the benchmark.
 - Add a prompt-surface snapshot test.
-- Show clickbait and AI-span signals in the HTML result page.
+- Add confidence calibration (reliability diagram / ECE) on the benchmark.
 
 ### P1 (newsroom features)
 

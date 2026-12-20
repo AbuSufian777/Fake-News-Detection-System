@@ -22,11 +22,15 @@ paid hosted services kept optional.
 - [x] Separate clickbait / sensationalism signal (heuristic + optional local classifier)
 - [x] Local SQLite index builder for the open ClaimReview feed
 - [x] Brain tool availability gating and no-LLM pruning of old tool results
+- [x] Trained satire/parody classifier with a frozen 24-item held-out evaluation
+- [x] Fresh 50-item benchmark rerun with the current pipeline
+- [x] Clickbait, AI-span and satire signals in the clean no-CDN HTML result page
+- [x] Production hardening: security headers, request IDs, probes, OpenAPI, Compose, deployment guide
 
 ## Next: detection quality
 
-- [ ] **Replace satire regex idioms with a trained model.** The current heuristics include phrases from the 50-item benchmark. That risks overfitting. Train a small satire/parody classifier and keep the regex only as a fallback.
-- [ ] **Expand the benchmark and split it.** Add at least 100 new items across English and Indian languages, with a dev set and a frozen held-out test set. Never tune on the held-out set.
+- [x] **Replace satire regex idioms with a trained model.** Specific benchmark phrases were removed; `fnd/satire.py` uses a trained classifier with generic cues only as a fallback.
+- [ ] **Expand the benchmark and split it.** Add at least 100 new items across English and Indian languages, with a dev set and a frozen held-out test set. Never tune on the held-out set. The first held-out satire set (24 items) is in `benchmark/heldout.jsonl`.
 - [ ] **Cross-encoder re-ranking of evidence by default.** Rerank search snippets with a local DeBERTa/NLI model or a System 1 server before stance scoring.
 - [ ] **Check more claims per article.** `WebChecker` currently checks at most 2 claims. Benchmark 3-5 claims with a rate-limit budget.
 - [ ] **Language detection and multilingual routing.** Detect Hindi, Marathi, Tamil, Bengali and other scripts; use a multilingual NLI model and translate queries for search.
@@ -34,7 +38,7 @@ paid hosted services kept optional.
 - [ ] **Video deepfake and keyframe sampler.** Sample keyframes with FFmpeg, run an open image detector on each, and report suspicious timestamp intervals.
 - [ ] **Reverse-image lookup adapter.** Define a self-hostable contract for perceptual-hash (pHash/PDQ) matching against an open index.
 - [ ] **Calibrated confidence.** Show calibration curves on the benchmark and avoid confidence numbers that look more certain than the model is.
-- [ ] **Clickbait and AI-text badges in the HTML result page.** The API already returns both fields; show them in `templates/prediction.html`.
+- [x] **Clickbait and AI-text signals in the HTML result page.** Both are rendered in separate panels and never change the verdict.
 
 ## Next: model brain (Hermes-style) and platform
 
@@ -65,10 +69,8 @@ download; tests use fakes.
 
 | Idea | Where to start | Size |
 | --- | --- | --- |
-| Show `clickbait` label and `ai_span_ratio` in `templates/prediction.html` | `templates/prediction.html`, `fnd/app.py` | Small |
 | Add 10 new benchmark items with source URLs and expected labels | `benchmark/dataset.jsonl` | Small |
 | Add tests for `fnd/clickbait.py` edge cases (emoji, all caps, short text) | `tests/` | Small |
-| Add a "Try a sample" button with a known satire and a known fake | `templates/index.html`, `static/js/app.js` | Small |
 | Add more fact-checker domains for India, Africa, Latin America | `fnd/config.py` | Small |
 | Add a Makefile target to build the local fact-check index | `Makefile` | Small |
 | Add a `--format markdown` option to `benchmark/run_benchmark.py` | `benchmark/run_benchmark.py` | Small |

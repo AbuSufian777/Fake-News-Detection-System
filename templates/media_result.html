@@ -1,91 +1,87 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Media report | Fake News Detector</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-</head>
-<body>
-    <header>
-        <a class="logo" href="/">
-            <i class="fas fa-shield-halved" aria-hidden="true"></i> Fake News Detector
-        </a>
-    </header>
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
 
-    <main class="container">
-        <div class="result-card">
-            <span class="method-tag">Method: {{ result.method }}</span>
+{% block title %}Media report | Fake News Detector{% endblock %}
+
+{% block content %}
+<div class="result-card">
+    <div class="result-top">
+        <a href="/" class="back-link">{{ icon('arrow-left', 'icon icon-sm') }} New check</a>
+        <span class="method-tag">{{ icon('cpu', 'icon icon-sm') }} {{ result.method }}</span>
+    </div>
+
+    <div class="verdict-block {% if result.label == 'AI-generated' %}fake{% else %}real{% endif %}">
+        <span class="verdict-icon">{{ icon('image', 'icon icon-lg') }}</span>
+        <div>
+            <p class="verdict-kicker">Media report</p>
             <h1 class="verdict {% if result.label == 'AI-generated' %}fake{% else %}real{% endif %}">
-                <i class="fas fa-photo-film" aria-hidden="true"></i>
-                {{ result.label }} &middot; {{ result.media_type }}
+                {{ result.label }} · {{ result.media_type }}
             </h1>
-
-            <div class="analysis-grid">
-                <div class="info-panel full">
-                    <div class="panel-title"><i class="fas fa-fingerprint" aria-hidden="true"></i> File hashes</div>
-                    <p class="panel-desc">SHA-256: <code>{{ result.sha256 }}</code></p>
-                    {% if result.phash %}<p class="panel-desc">Perceptual hash (pHash): <code>{{ result.phash }}</code></p>{% endif %}
-                    <p class="panel-desc">Size: {{ result.size_bytes }} bytes &middot; File: {{ result.filename }}</p>
-                </div>
-
-                <div class="info-panel full">
-                    <div class="panel-title"><i class="fas fa-badge-check" aria-hidden="true"></i> C2PA Content Credentials</div>
-                    {% if result.c2pa and result.c2pa.found %}
-                        <p class="panel-desc">Manifest found: <strong>{{ result.c2pa.active_manifest or 'active manifest' }}</strong></p>
-                        {% if result.c2pa.claim_generator %}<p class="panel-desc">Created with: {{ result.c2pa.claim_generator }}</p>{% endif %}
-                        {% if result.c2pa.digital_source_type %}<p class="panel-desc">Digital source type: <code>{{ result.c2pa.digital_source_type }}</code></p>{% endif %}
-                        {% if result.c2pa.training_mining %}<p class="panel-desc">Training and mining: {{ result.c2pa.training_mining }}</p>{% endif %}
-                    {% else %}
-                        <p class="panel-desc">{{ result.c2pa.reason if result.c2pa else 'Not checked' }}</p>
-                    {% endif %}
-                </div>
-
-                {% if result.ai_probability is not none %}
-                    <div class="info-panel">
-                        <div class="panel-title"><i class="fas fa-gauge-high" aria-hidden="true"></i> Detector score</div>
-                        <div class="confidence-bar" role="img" aria-label="AI likelihood {{ result.ai_probability }} percent">
-                            <div class="confidence-fill" style="width: {{ result.ai_probability }}%;"></div>
-                        </div>
-                        <p class="panel-desc"><span class="confidence-value">{{ result.ai_probability }}%</span> AI likelihood</p>
-                    </div>
-                {% endif %}
-
-                <div class="info-panel full">
-                    <div class="panel-title"><i class="fas fa-list-check" aria-hidden="true"></i> Findings</div>
-                    <ul class="signal-list">
-                        {% for finding in result.findings %}<li>{{ finding }}</li>{% endfor %}
-                    </ul>
-                    {% if result.manipulation %}
-                        <p class="panel-desc">
-                            Regions: {{ result.manipulation.regions|length }} &middot;
-                            Timestamps: {{ result.manipulation.timestamps|length }} &middot;
-                            Segments: {{ result.manipulation.segments|length }}
-                        </p>
-                    {% endif %}
-                </div>
-
-                <div class="info-panel full">
-                    <div class="panel-title"><i class="fas fa-fingerprint" aria-hidden="true"></i> Audit bundle</div>
-                    <p class="panel-desc">Audit ID: <code>{{ result.audit.id }}</code></p>
-                    <p class="panel-desc">Record hash: <code>{{ result.audit.record_hash }}</code></p>
-                    {% if result.audit.signature %}<p class="panel-desc">Signature: <code>{{ result.audit.signature }}</code></p>{% endif %}
-                </div>
-            </div>
-
-            <div class="notice">
-                <i class="fas fa-circle-info" aria-hidden="true"></i>
-                <span>Provenance data is a clue, not proof. A missing C2PA manifest is common. Detectors make mistakes.</span>
-            </div>
-
-            <a href="/" class="btn-link">
-                <i class="fas fa-arrow-left" aria-hidden="true"></i> Check another file
-            </a>
         </div>
-    </main>
+    </div>
 
-    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
-</body>
-</html>
+    <div class="analysis-grid">
+        <div class="info-panel full">
+            <div class="panel-title">{{ icon('hash', 'icon icon-sm') }} File hashes</div>
+            <p class="panel-desc">SHA-256: <code class="hash">{{ result.sha256 }}</code></p>
+            {% if result.phash %}<p class="panel-desc">Perceptual hash (pHash): <code class="hash">{{ result.phash }}</code></p>{% endif %}
+            <p class="panel-desc">Size: {{ result.size_bytes }} bytes · File: {{ result.filename }}</p>
+        </div>
+
+        <div class="info-panel full">
+            <div class="panel-title">{{ icon('badge-check', 'icon icon-sm') }} C2PA Content Credentials</div>
+            {% if result.c2pa and result.c2pa.found %}
+                <p class="panel-desc">Manifest found: <strong>{{ result.c2pa.active_manifest or 'active manifest' }}</strong></p>
+                {% if result.c2pa.claim_generator %}<p class="panel-desc">Created with: {{ result.c2pa.claim_generator }}</p>{% endif %}
+                {% if result.c2pa.digital_source_type %}<p class="panel-desc">Digital source type: <code>{{ result.c2pa.digital_source_type }}</code></p>{% endif %}
+                {% if result.c2pa.training_mining %}<p class="panel-desc">Training and mining: {{ result.c2pa.training_mining }}</p>{% endif %}
+            {% else %}
+                <p class="panel-desc">{{ result.c2pa.reason if result.c2pa else 'Not checked' }}</p>
+            {% endif %}
+        </div>
+
+        {% if result.ai_probability is not none %}
+            <div class="info-panel">
+                <div class="panel-title">{{ icon('gauge', 'icon icon-sm') }} Detector score</div>
+                <div class="confidence-bar" role="img" aria-label="AI likelihood {{ result.ai_probability }} percent">
+                    <div class="confidence-fill fake" style="width: {{ result.ai_probability }}%;"></div>
+                </div>
+                <p class="panel-desc"><span class="confidence-value">{{ result.ai_probability }}%</span> AI likelihood</p>
+            </div>
+        {% endif %}
+
+        <div class="info-panel full">
+            <div class="panel-title">{{ icon('list-check', 'icon icon-sm') }} Findings</div>
+            <ul class="signal-list">
+                {% for finding in result.findings %}<li>{{ finding }}</li>{% endfor %}
+            </ul>
+            {% if result.manipulation %}
+                <p class="panel-desc">
+                    Regions: {{ result.manipulation.regions|length }} ·
+                    Timestamps: {{ result.manipulation.timestamps|length }} ·
+                    Segments: {{ result.manipulation.segments|length }}
+                </p>
+            {% endif %}
+        </div>
+
+        <div class="info-panel full">
+            <div class="panel-title">{{ icon('hash', 'icon icon-sm') }} Audit bundle</div>
+            <div class="audit-line">
+                <span>Audit ID: <code>{{ result.audit.id }}</code></span>
+                <button type="button" class="copy-btn" data-copy="{{ result.audit.id }}" aria-label="Copy audit ID">{{ icon('copy', 'icon icon-sm') }} <span>Copy</span></button>
+            </div>
+            <p class="panel-desc">Record hash: <code class="hash">{{ result.audit.record_hash }}</code></p>
+            {% if result.audit.signature %}<p class="panel-desc">Signature: <code class="hash">{{ result.audit.signature }}</code></p>{% endif %}
+        </div>
+    </div>
+
+    <div class="notice notice-info">
+        {{ icon('info', 'icon icon-sm') }}
+        <span>Provenance data is a clue, not proof. A missing C2PA manifest is common. Detectors make mistakes.</span>
+    </div>
+
+    <a href="/" class="btn-link">
+        {{ icon('arrow-left', 'icon icon-sm') }} Check another file
+    </a>
+</div>
+{% endblock %}

@@ -439,7 +439,7 @@ The response keeps `label`, `confidence`, `reason`, `method`, `evidence`, `trail
 | C2PA signatures | Optional package | `pip install c2pa-python` |
 | Shared cache / multi-worker store | Needs a server | Self-host Redis or PostgreSQL with Docker |
 | Browser extension store listing | Not published | Load `extension/` unpacked in Chrome or Edge |
-| Fresh benchmark | Predates claim-level checks and satire routing | Run `python benchmark/run_benchmark.py` |
+| Fresh benchmark | Re-run on 2026-12-20 with the current pipeline | `python benchmark/run_benchmark.py` (live search varies by day) |
 | GitHub Pages demo | Runs only the offline AI-text heuristic in JavaScript | Use the Flask app or the GHCR Docker image for the full platform |
 
 ## Research-backed options and current status
@@ -461,6 +461,7 @@ This table lists the main open-source tools found in the current research. "Done
 | Perceptual hash | Done | Built-in dHash; PDQ (BSD) and `imagehash` (BSD) are stronger options |
 | C2PA and metadata | Done | `c2pa-python`, Pillow, FFmpeg/ffprobe, ExifTool (GPL-3.0) |
 | Local System 1 model | Optional via HTTP | Laya (Apache-2.0), Kev (Apache-2.0), SemIf scoring harness (MIT code) |
+| Satire / parody gate | Done (trained classifier + fallback) | Local TF-IDF logistic regression (`fnd/satire.py`, open Onion/HuffPost headlines + curated set); held-out eval in `benchmark/SATIRE.md` |
 | Local System 2 model | Done | Ollama + Qwen3 (Apache-2.0) or Phi-4-mini (MIT) |
 | Multilingual stance | Next | `MoritzLaurer/mDeBERTa-v3-base-mnli-xnli` (MIT), `BAAI/bge-m3` zero-shot (MIT) |
 | Clickbait/style flag | Done (heuristic + optional model) | `fnd/clickbait.py`; optional `ENTUM-AI/distilbert-clickbait-classifier` (Apache-2.0) |
@@ -478,6 +479,6 @@ Datasets and checkpoints have their own licenses. Check them before commercial u
 - **Domain reputation is a negative-signal list.** A missing domain means unknown, not reliable.
 - **The ClaimReview index is a snapshot.** Rebuild it with `scripts/build_factcheck_db.py` to pick up new fact-checks; live search remains the default when no index is set.
 - **System 1 is still a model (or a heuristic).** It removes format errors, not factual mistakes. Calibrate and test on your own data.
-- **Benchmark needs a fresh run.** `benchmark/REPORT.md` was produced before claim-level verification and satire routing. Rerun `python benchmark/run_benchmark.py` after release to publish fair new numbers.
+- **Benchmark is a 50-item failure analysis from one day.** `benchmark/REPORT.md` was rerun on 2026-12-20 with the current pipeline. Live web results vary by day; use it to study failures, not to claim general accuracy.
 - **The browser extension is a scaffold.** Load it unpacked; it is not on the Chrome Web Store.
 - **The GitHub Pages demo is still text-only.** It runs the offline AI-text heuristic in JavaScript. The full platform needs the Flask app or Docker image.

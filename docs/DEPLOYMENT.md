@@ -1,0 +1,185 @@
+# Production deployment guide
+
+This guide covers running Fake News Detector as a small production service: one
+or a few CPU replicas behind a TLS reverse proxy, with local models, protected
+API keys, shared rate limiting, persistent audit records and health probes.
+Free and local defaults stay the same in production; paid services are optional.
+
+## 1. What "production ready" means here
+
+- [ ] The app is behind HTTPS (Caddy, Nginx or a cloud load balancer). The
+      container binds to `127.0.0.1` and is never exposed directly to the internet.
+- [ ] `FND_API_KEYS` is set for public API access. Browser pages stay open;
+      `/api/*` requires `X-API-Key` (or `Authorization: Bearer`).
+- [ ] `FND_AUDIT_SECRET` is a long random value, stored in a secret manager, not
+      in Git. Audit records get an HMAC signature that can be verified later.
+- [ ] `FND_REDIS_URL` points to a small Redis instance when more than one worker
+      or replica must share rate limits.
+- [ ] `FND_TRUST_PROXY=true` only when one trusted reverse proxy sits in front.
+- [ ] `FND_DEBUG=false`, `FND_ALLOW_PRIVATE_URLS=false`.
+- [ ] `/livez` and `/readyz` are wired to the container or orchestrator.
+- [ ] Logs (stdout/stderr) are collected. Each request has an `X-Request-ID` header
+      and one structured `request id=... method=... path=... status=... duration_ms=...`
+      log line. Request bodies and article text are not logged.
+- [ ] Audit storage is on a persistent volume (SQLite file or PostgreSQL), and
+      backups are tested.
+- [ ] CPU and memory limits are set. One process keeps the models in memory;
+      scale with replicas, not with many Gunicorn workers.
+- [ ] A smoke check after deploy runs `/livez`, `/readyz` and one `POST /api/predict`.
+
+## 2. Quick Docker Compose deployment
+
+```bash
+# Put secrets in .env (never commit it)
+FND_API_KEYS=change-me-long-random
+FND_AUDIT_SECRET=another-long-random-secret
+docker compose up -d --build
+curl -s http://127.0.0.1:5000/livez
+curl -s http://127.0.0.1:5000/readyz
+```
+
+The compose file starts the app and a 64 MB Redis for shared rate limits. It
+mounts two volumes:
+
+- `hf_cache` → `/home/app/.cache/huggingface` (downloaded models)
+- `audit_data` → `/app/audit` (SQLite audit DB and JSON exports)
+
+The image runs as a non-root user, drops privileges (`no-new-privileges`), uses
+Gunicorn with 1 worker and 4 threads, access/error logs to stdout and a
+graceful timeout of 30 seconds. The healthcheck uses `/livez` so a lazy model
+does not mark the container dead.
+
+### First request and model warm-up
+
+Models are loaded on first use, so the first analysis is slower and needs
+network access unless the model cache is already populated. In a network
+restricted deployment:
+
+1. Run the image once with network access and send one real request (or preload
+   the Hugging Face cache into the `hf_cache` volume).
+2. Set `FND_OFFLINE=true` and `FND_ENABLE_WEB_CHECK=false` if the deployment must
+   make no outbound calls.
+3. Check `/readyz`; it returns `503` until a Real/Fake engine is ready. With
+   `FND_ENABLE_WEB_CHECK=true` (default) the web engine is ready immediately; in
+   offline mode run a warm-up analysis after start.
+
+## 3. Reverse proxy example (Caddy)
+
+```caddyfile
+verify.example.org {
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:5000
+}
+```
+
+Caddy provides TLS automatically. Set `FND_TRUST_PROXY=true` in the app so
+`X-Forwarded-For` / `X-Forwarded-Proto` are trusted for client identity, rate
+limits and the HSTS header. If you use Nginx, forward headers with
+`proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` and
+`proxy_set_header X-Forwarded-Proto $scheme;`.
+
+Security headers are sent by the app by default:
+
+- `Content-Security-Policy` (self-hosted scripts, styles, images; no CDN)
+- `X-Content-Type-Options: nosniff`
+- `X-Frame-Options: DENY`
+- `Referrer-Policy: strict-origin-when-cross-origin`
+- `Permissions-Policy` (camera, microphone and geolocation disabled)
+- `Cross-Origin-Opener-Policy: same-origin`
+- `Strict-Transport-Security` when the request is HTTPS and debug is off
+
+Disable headers only for a specific integration with `FND_SECURITY_HEADERS=false`.
+
+## 4. Configuration checklist
+
+Copy `.env.example` and review at least these values:
+
+| Variable | Production guidance |
+| --- | --- |
+| `FND_HOST`, `FND_PORT` | `0.0.0.0:5000` inside the container; publish only to `127.0.0.1` |
+| `FND_API_KEYS` | Comma-separated strong keys for `/api/*` |
+| `FND_RATE_LIMIT_PER_MINUTE` | 30–120 per key/IP; shared with Redis |
+| `FND_REDIS_URL` | `redis://redis:6379/0` with Compose, or your managed Redis |
+| `FND_AUDIT_SECRET` | 32+ random bytes; changing it breaks old signatures |
+| `FND_AUDIT_SQLITE_PATH` | `/app/audit/audits.db` on a persistent volume |
+| `FND_AUDIT_DIR` | `/app/audit/exports` for JSON bundles |
+| `FND_DATABASE_URL` | Optional PostgreSQL URL instead of SQLite for audits |
+| `FND_TRUST_PROXY` | `true` only behind one trusted reverse proxy |
+| `FND_MAX_UPLOAD_BYTES` | Keep at or below the proxy body limit (default 2 MB) |
+| `FND_MAX_MEDIA_BYTES` | Default 50 MB; check proxy and disk limits |
+| `FND_SECURITY_HEADERS` | Keep `true` |
+| `FND_REQUEST_LOGGING` | Keep `true`; logs contain no article text |
+| `FND_OFFLINE` | `true` to block all outbound calls; see warm-up notes |
+| `FND_ENABLE_WEB_CHECK` | `false` to disable live search |
+| `FND_ENABLE_NLI` | Optional local NLI model; more RAM and first-use download |
+| `FND_WEBHOOK_URL` / `FND_SLACK_WEBHOOK_URL` | Optional alerts; keep timeout at proxy level |
+
+Secrets: mount environment variables from your secret manager. Do not bake keys
+into the image. The `X-API-Key` header is hashed before it is used as a rate
+limit identifier, but avoid logging headers or full URLs with tokens.
+
+## 5. Storage, backups and retention
+
+- Audit records contain the verdict, trail, input summary and hashes. They are
+  written to SQLite (`FND_AUDIT_SQLITE_PATH`) or PostgreSQL (`FND_DATABASE_URL`).
+- Back up the audit DB and `/app/audit/exports` on a schedule. Test restore by
+  fetching one `/api/audit/<id>` and checking `valid: true`.
+- Decide how long to keep audit records and uploaded media reports. The app
+  does not delete records automatically; use a database retention job if needed.
+- Media files are analysed in memory and are not stored by the app. Large video
+  files use more RAM; keep `FND_MAX_MEDIA_BYTES` within the container memory limit.
+
+## 6. Sizing and scaling
+
+- CPU-only inference is the default. The RoBERTa fake-news model and the optional
+  AI-text model use several hundred MB to ~1.5 GB of RAM in total, plus room for
+  request threads and media processing.
+- Use **1 Gunicorn worker** per container because each worker loads its own copy
+  of the models. Increase `--threads` first; scale out with replicas behind a load
+  balancer.
+- Use Redis for shared rate limits across replicas. Without Redis, limits are
+  per process and reset on restart.
+- Set sane timeouts: `FND_URL_TIMEOUT` (default 10 s), `--timeout 120` in
+  Gunicorn, and a proxy timeout above that for `/predict`.
+- Live web search calls an external search provider; latency and rate limits
+  vary. Disable it with `FND_ENABLE_WEB_CHECK=false` for private or air-gapped
+  deployments.
+
+## 7. Observability
+
+- `GET /livez` → process alive.
+- `GET /readyz` → at least one Real/Fake engine ready (`web`, `transformer`, or
+  `legacy`). Auxiliary signals (AI-text, decision, provenance) do not gate readiness.
+- `GET /health` → detailed engine and platform state (503 while degraded).
+- Every response has `X-Request-ID` (client-supplied values are accepted only if
+  they are short and safe; otherwise a new ID is generated).
+- Request logs go through the standard `fnd.app` logger. Configure your log
+  collector on stdout/stderr; avoid writing logs into the container filesystem.
+- Optional webhooks notify on each verdict. Point them at an endpoint you control
+  and keep them off for indefinite offline deployments.
+
+## 8. Upgrades and rollback
+
+1. Pull the new image or commit and run the test suite:
+   `python -m ruff check . && python -m pytest -q`
+2. Check `/health` and run one `/api/predict` smoke test against staging.
+3. Roll out one replica at a time. The API is stateless apart from Redis rate
+   limit counters and the audit store; keep the audit schema compatible.
+4. Model IDs and the satire model path are configuration. If you change
+   `FND_TRANSFORMER_MODEL`, `FND_AI_MODEL` or `FND_SATIRE_MODEL_PATH`, warm the
+   cache before sending traffic and review `benchmark/REPORT.md` / `SATIRE.md`.
+5. To roll back, redeploy the previous image tag. Audit records already written
+   remain readable; signatures verify only with the same `FND_AUDIT_SECRET`.
+
+## 9. Known limitations
+
+- Automated verdicts can be wrong, especially for satire in a new domain, local
+  languages, images/video and breaking news where evidence is not indexed yet.
+  The UI and API always show the method, confidence, evidence and trail.
+- The live web stage depends on a keyless search provider and can be rate-limited
+  or return different results on different days.
+- The satire classifier is trained on English headlines plus a small curated
+  Indian-English set; recall on a held-out in-domain set is reported honestly in
+  `benchmark/SATIRE.md` (it trades recall for precision).
+- The app is not a substitute for professional fact-checking or legal advice.
+  Keep a human review path for high-impact decisions.

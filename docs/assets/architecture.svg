@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 660" role="img" aria-labelledby="title desc">
+  <title id="title">Fake News Detector architecture</title>
+  <desc id="desc">Inputs pass through a System 1 gate, claim-level evidence search, local model verdict, separate AI-text and provenance signals, and produce an audited result through the web UI, HTTP API, or webhook.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M1 1 L9 5 L1 9" fill="none" stroke="#64748b" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <style>
+      .bg { fill: #f6f8fc; }
+      .box { fill: #ffffff; stroke: #dbe3ee; stroke-width: 1.5; }
+      .box-soft { fill: #f8fafc; stroke: #e2e8f0; stroke-width: 1.2; stroke-dasharray: 4 4; }
+      .title { font: 700 15px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #0b1220; }
+      .sub { font: 400 12px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #5b6678; }
+      .kicker { font: 700 10px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #5b6678; letter-spacing: 1px; }
+      .label { font: 700 11.5px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #1e3a8a; }
+      .flow { fill: none; stroke: #64748b; stroke-width: 1.6; marker-end: url(#arrow); }
+      .flow-soft { fill: none; stroke: #94a3b8; stroke-width: 1.3; stroke-dasharray: 5 4; marker-end: url(#arrow); }
+      .head { font: 800 18px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #0b1220; }
+    </style>
+  </defs>
+
+  <rect class="bg" width="1120" height="660" rx="24"/>
+  <text x="40" y="46" class="head">Fake News Detector · local-first verification pipeline</text>
+  <text x="40" y="66" class="sub">One request, independent signals, and an audit record. Paid APIs are optional; every default runs locally or keyless.</text>
+
+  <!-- Inputs -->
+  <rect class="box" x="40" y="104" width="180" height="216" rx="14"/>
+  <text x="58" y="130" class="kicker">INPUT</text>
+  <text x="58" y="156" class="title">URL or text</text>
+  <text x="58" y="174" class="sub">SSRF guard + scraper</text>
+  <rect class="box-soft" x="58" y="192" width="144" height="34" rx="9"/>
+  <text x="70" y="213" class="sub">POST /predict</text>
+  <rect class="box-soft" x="58" y="234" width="144" height="34" rx="9"/>
+  <text x="70" y="255" class="sub">POST /api/predict</text>
+  <rect class="box-soft" x="58" y="276" width="144" height="30" rx="9"/>
+  <text x="70" y="296" class="sub">Media upload (optional)</text>
+
+  <!-- System 1 gate -->
+  <rect class="box" x="270" y="104" width="200" height="168" rx="14"/>
+  <rect x="270" y="104" width="6" height="168" rx="3" fill="#0f766e"/>
+  <text x="292" y="130" class="kicker">SYSTEM 1 · GATE</text>
+  <text x="292" y="156" class="title">Is this check-worthy?</text>
+  <text x="292" y="180" class="sub">• Trained satire classifier</text>
+  <text x="292" y="198" class="sub">  (TF-IDF + logistic regression)</text>
+  <text x="292" y="218" class="sub">• Generic satire cues fallback</text>
+  <text x="292" y="238" class="sub">• Check-worthiness + claims</text>
+  <text x="292" y="258" class="sub">• Clickbait style (separate)</text>
+
+  <!-- Evidence -->
+  <rect class="box" x="520" y="104" width="256" height="168" rx="14"/>
+  <rect x="520" y="104" width="6" height="168" rx="3" fill="#1d4ed8"/>
+  <text x="542" y="130" class="kicker">EVIDENCE · CLAIM LEVEL</text>
+  <text x="542" y="156" class="title">Search trusted outlets</text>
+  <text x="542" y="180" class="sub">• Trusted outlets + fact-checkers</text>
+  <text x="542" y="198" class="sub">• Open ClaimReview index (offline)</text>
+  <text x="542" y="218" class="sub">• Debunk-aware stance matching</text>
+  <text x="542" y="238" class="sub">• Optional local NLI cross-encoder</text>
+  <text x="542" y="258" class="sub">• Domain reputation (CRED-1)</text>
+
+  <!-- Model verdict -->
+  <rect class="box" x="826" y="104" width="254" height="168" rx="14"/>
+  <rect x="826" y="104" width="6" height="168" rx="3" fill="#7c3aed"/>
+  <text x="848" y="130" class="kicker">VERDICT · LOCAL MODELS</text>
+  <text x="848" y="156" class="title">Read the wording</text>
+  <text x="848" y="180" class="sub">1. Evidence verdict if clear</text>
+  <text x="848" y="198" class="sub">2. RoBERTa fake-news model</text>
+  <text x="848" y="218" class="sub">3. TF-IDF fallback</text>
+  <text x="848" y="238" class="sub">No stage answer → Unknown</text>
+  <text x="848" y="258" class="sub">Satire never forced to Real/Fake</text>
+
+  <!-- Flows -->
+  <path class="flow" d="M220 166 H264"/>
+  <path class="flow" d="M470 166 H514"/>
+  <path class="flow" d="M776 166 H820"/>
+  <path class="flow" d="M953 272 V310"/>
+
+  <!-- Separate signals -->
+  <rect class="box-soft" x="520" y="320" width="560" height="126" rx="14"/>
+  <text x="542" y="346" class="kicker">SEPARATE SIGNALS · NEVER OVERRIDE THE VERDICT</text>
+  <rect class="box" x="540" y="360" width="164" height="68" rx="10"/>
+  <text x="556" y="384" class="label">AI-text check</text>
+  <text x="556" y="402" class="sub">chatgpt-detector-roberta</text>
+  <text x="556" y="418" class="sub">+ heuristic spans</text>
+  <rect class="box" x="716" y="360" width="164" height="68" rx="10"/>
+  <text x="732" y="384" class="label">Clickbait</text>
+  <text x="732" y="402" class="sub">headline style score</text>
+  <text x="732" y="418" class="sub">heuristic / local model</text>
+  <rect class="box" x="892" y="360" width="168" height="68" rx="10"/>
+  <text x="908" y="384" class="label">Provenance</text>
+  <text x="908" y="402" class="sub">hashes · C2PA · EXIF</text>
+  <text x="908" y="418" class="sub">media evidence</text>
+
+  <!-- Audit -->
+  <rect class="box" x="270" y="320" width="200" height="126" rx="14"/>
+  <rect x="270" y="320" width="6" height="126" rx="3" fill="#b45309"/>
+  <text x="292" y="346" class="kicker">TRUST LAYER</text>
+  <text x="292" y="372" class="title">Audit + guardrails</text>
+  <text x="292" y="392" class="sub">SHA-256 hash + optional HMAC</text>
+  <text x="292" y="408" class="sub">SQLite / PostgreSQL store</text>
+  <text x="292" y="424" class="sub">API keys + rate limits (Redis)</text>
+
+  <!-- Outputs -->
+  <rect class="box" x="40" y="496" width="1040" height="124" rx="14"/>
+  <text x="62" y="524" class="kicker">OUTPUT · EXPLAINABLE AND REPRODUCIBLE</text>
+  <rect class="box-soft" x="60" y="540" width="210" height="58" rx="10"/>
+  <text x="76" y="563" class="label">Web UI</text>
+  <text x="76" y="581" class="sub">verdict · evidence · trail</text>
+  <rect class="box-soft" x="288" y="540" width="230" height="58" rx="10"/>
+  <text x="304" y="563" class="label">HTTP API + OpenAPI</text>
+  <text x="304" y="581" class="sub">/api/predict · /api/audit/&lt;id&gt;</text>
+  <rect class="box-soft" x="536" y="540" width="242" height="58" rx="10"/>
+  <text x="552" y="563" class="label">Audit bundle export</text>
+  <text x="552" y="581" class="sub">JSON / Markdown · verifiable hash</text>
+  <rect class="box-soft" x="796" y="540" width="262" height="58" rx="10"/>
+  <text x="812" y="563" class="label">Browser extension + webhooks</text>
+  <text x="812" y="581" class="sub">Manifest V3 · Slack / generic JSON</text>
+
+  <path class="flow" d="M370 446 V462 Q370 476 480 476 H560 V490"/>
+  <path class="flow-soft" d="M953 446 V476 H560"/>
+  <path class="flow-soft" d="M1040 476 H700"/>
+
+  <text x="40" y="644" class="sub">Health probes: /livez (process alive) · /readyz (a Real/Fake engine ready) · /health (engine details)</text>
+</svg>

@@ -27,7 +27,26 @@ def client():
 def test_home_page_renders(client):
     response = client.get("/")
     assert response.status_code == 200
-    assert b"Check a news story" in response.data
+    assert b"Check a story" in response.data
+    assert b"fonts.googleapis.com" not in response.data
+    assert b"cdnjs.cloudflare.com" not in response.data
+    assert b"data-sample" in response.data
+
+
+def test_security_headers_probes_and_request_id(client):
+    live = client.get("/livez", headers={"X-Request-ID": "req-123"})
+    assert live.status_code == 200
+    assert live.get_json()["status"] == "alive"
+    assert live.headers["X-Request-ID"] == "req-123"
+    assert live.headers["X-Content-Type-Options"] == "nosniff"
+    assert live.headers["X-Frame-Options"] == "DENY"
+    assert "default-src 'self'" in live.headers["Content-Security-Policy"]
+    assert live.headers["Referrer-Policy"] == "strict-origin-when-cross-origin"
+    ready = client.get("/readyz")
+    assert ready.status_code == 200
+    assert ready.get_json()["status"] == "ready"
+    generated = client.get("/livez")
+    assert generated.headers["X-Request-ID"]
 
 
 def test_health_reports_engines(client):
@@ -52,6 +71,8 @@ def test_predict_with_text_shows_verdict(client):
     assert response.status_code == 200
     assert b"Likely fake" in response.data
     assert b"RoBERTa deep learning" in response.data
+    assert b"Clickbait wording" in response.data
+    assert b"cdnjs.cloudflare.com" not in response.data
 
 
 def test_predict_with_short_text_returns_422(client):

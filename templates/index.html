@@ -1,108 +1,130 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Fake News Detector | Check a story in seconds</title>
-    <meta name="description" content="Check whether a news article is likely real or fake with a RoBERTa language model and live fact-checking sources.">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-</head>
-<body>
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
 
-    <header>
-        <a class="logo" href="/">
-            <i class="fas fa-shield-halved" aria-hidden="true"></i> Fake News Detector
-        </a>
-        <div id="status" class="status-pill">
-            <i class="fas fa-bolt" aria-hidden="true"></i> Checking connection...
+{% block title %}Fake News Detector | Check a story before you share it{% endblock %}
+{% block description %}Paste a news link or article text. Get a local-model verdict, claim checks against trusted outlets, satire and clickbait signals, and an audit trail.{% endblock %}
+
+{% block content %}
+<section class="hero" aria-labelledby="hero-title">
+    <p class="eyebrow">
+        {{ icon('lock', 'icon icon-sm') }}
+        Local-first · Open source · No API key needed
+    </p>
+    <h1 id="hero-title">Check a story <span class="accent">before you share it.</span></h1>
+    <p class="lead">
+        Paste a link or the article text. The checker separates satire and clickbait from news,
+        verifies claims against trusted outlets and fact-checkers, and reads the wording with
+        local language models. AI-written text is reported as a separate signal, not as a
+        Real or Fake verdict.
+    </p>
+    <ul class="hero-points" aria-label="Highlights">
+        <li>{{ icon('scale', 'icon icon-sm') }} Claim-level evidence</li>
+        <li>{{ icon('masks', 'icon icon-sm') }} Satire gate</li>
+        <li>{{ icon('hash', 'icon icon-sm') }} Audit trail</li>
+    </ul>
+</section>
+
+<section class="main-card" aria-label="Check a story">
+    <div class="tabs" role="tablist" aria-label="Input method">
+        <button type="button" class="tab-btn active" role="tab" aria-selected="true" aria-controls="url-input" data-mode="url">
+            {{ icon('link', 'icon icon-sm') }} Article URL
+        </button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="text-input" data-mode="text">
+            {{ icon('file-text', 'icon icon-sm') }} Paste text
+        </button>
+    </div>
+
+    <form action="{{ url_for('predict') }}" method="POST" class="form-content" id="mainForm">
+        <div id="url-input" class="input-group active" role="tabpanel">
+            <label class="field-label" for="news_url">Article URL</label>
+            <input type="url" id="news_url" name="news_url" placeholder="https://example.com/news/story" autocomplete="off">
+            <p class="hint">The page must be public. Local and private addresses are blocked.</p>
         </div>
-    </header>
 
-    <main class="container">
-        <div class="hero">
-            <p class="engine-badge">
-                <i class="fas fa-microchip" aria-hidden="true"></i>
-                {% if engines.transformer == 'ready' %}
-                    RoBERTa model loaded
-                {% elif engines.transformer == 'lazy' %}
-                    RoBERTa model loads on first request
-                {% else %}
-                    Language model unavailable
-                {% endif %}
-            </p>
-            <h1>Check a news story, <span>not a feeling</span></h1>
-            <p>Paste a link or the article text. The app checks claims against trusted outlets and fact-checkers, reads the wording with a language model, and detects satire. A separate check estimates whether text was written by AI, and you can also upload an image, video or audio file for provenance and media checks.</p>
-        </div>
-
-        <div class="main-card">
-            <div class="tabs" role="tablist" aria-label="Input method">
-                <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-mode="url">
-                    <i class="fas fa-link" aria-hidden="true"></i> Article URL
-                </button>
-                <button type="button" class="tab-btn" role="tab" aria-selected="false" data-mode="text">
-                    <i class="fas fa-file-lines" aria-hidden="true"></i> Paste text
-                </button>
-            </div>
-
-            <form action="{{ url_for('predict') }}" method="POST" class="form-content" id="mainForm">
-                <div id="url-input" class="input-group active">
-                    <label class="sr-only" for="news_url">Article URL</label>
-                    <input type="url" id="news_url" name="news_url" placeholder="https://example.com/news/story" autocomplete="off">
-                    <p class="hint">The page must be public. Local and private addresses are blocked.</p>
-                </div>
-
-                <div id="text-input" class="input-group">
-                    <label class="sr-only" for="news_text">Article text</label>
-                    <textarea id="news_text" name="news_text" placeholder="Paste the headline and the body of the article here..."></textarea>
-                    <p class="hint">At least a few sentences. Longer articles give a better answer.</p>
-                </div>
-
-                <button type="submit" class="btn-primary">
-                    Check this story <i class="fas fa-arrow-right" aria-hidden="true"></i>
-                </button>
-            </form>
-
-            <div class="card-footer">
-                <div class="feat-item">
-                    <i class="fas fa-brain" aria-hidden="true"></i>
-                    {% if engines.transformer in ['ready', 'lazy'] %}Language model active{% else %}Model off{% endif %}
-                </div>
-                <div class="feat-item">
-                    <i class="fas fa-globe" aria-hidden="true"></i>
-                    {% if engines.web == 'ready' %}Live fact-check on{% else %}Offline mode{% endif %}
-                </div>
-                <div class="feat-item">
-                    <i class="fas fa-robot" aria-hidden="true"></i>
-                    {% if engines.ai in ['ready', 'lazy'] %}AI-text check active{% else %}AI-text check off{% endif %}
-                </div>
-                <div class="feat-item">
-                    <i class="fas fa-check-double" aria-hidden="true"></i>
-                    Evidence shown for every verdict
-                </div>
+        <div id="text-input" class="input-group" role="tabpanel">
+            <label class="field-label" for="news_text">Article text</label>
+            <textarea id="news_text" name="news_text" placeholder="Paste the headline and the body of the article here..."></textarea>
+            <p class="hint">At least a few sentences. Longer articles give a better answer.</p>
+            <div class="sample-row" aria-label="Example inputs">
+                <span class="sample-label">Try an example:</span>
+                <button type="button" class="sample-chip" data-sample="news">News report</button>
+                <button type="button" class="sample-chip" data-sample="satire">Satire</button>
+                <button type="button" class="sample-chip" data-sample="hoax">Viral hoax</button>
             </div>
         </div>
 
-        <div class="main-card media-card">
-            <h2><i class="fas fa-photo-film" aria-hidden="true"></i> Check an image, video or audio file</h2>
+        <button type="submit" class="btn-primary">
+            <span class="btn-label">Check this story</span>
+            {{ icon('arrow-right', 'icon btn-icon') }}
+        </button>
+    </form>
+
+    <div class="card-footer">
+        <div class="feat-item">
+            {{ icon('cpu', 'icon icon-sm') }}
+            <span>{% if engines.transformer in ['ready', 'lazy'] %}Local language model active{% else %}Language model off{% endif %}</span>
+        </div>
+        <div class="feat-item">
+            {{ icon('globe', 'icon icon-sm') }}
+            <span>{% if engines.web == 'ready' %}Live fact-check on{% else %}Offline mode{% endif %}</span>
+        </div>
+        <div class="feat-item">
+            {{ icon('robot', 'icon icon-sm') }}
+            <span>{% if engines.ai in ['ready', 'lazy'] %}AI-text check active{% else %}AI-text check off{% endif %}</span>
+        </div>
+        <div class="feat-item">
+            {{ icon('check-circle', 'icon icon-sm') }}
+            <span>Evidence shown for every verdict</span>
+        </div>
+    </div>
+</section>
+
+<div id="samples" hidden
+     data-news="The Reserve Bank of India left its benchmark interest rate unchanged on Friday and said inflation remained within its target range. The central bank governor said the policy stance would stay focused on price stability while supporting growth. Economists said the decision was widely expected after recent data showed steady factory output and lower food prices."
+     data-satire="The ministry of tourism has announced a new scheme that will give every citizen a free peacock for emotional support during long meetings. Officials said the birds will be trained to listen patiently and nod at the right moments. The scheme will begin next month in all districts, and citizens can apply at their nearest post office."
+     data-hoax="SHOCKING VIDEO from Mumbai floods!! A huge crocodile entered a local train at Sion station and attacked a sleeping passenger. The government is hiding this news to protect tourism. The video has been removed from TV channels. Forward this to all groups and spread the truth before it gets deleted!!"></div>
+
+<section class="steps-section" aria-labelledby="steps-title">
+    <h2 id="steps-title" class="section-title">How the check works</h2>
+    <div class="steps-grid">
+        <article class="step-card">
+            <span class="step-index">01</span>
+            <div class="step-icon">{{ icon('masks', 'icon') }}</div>
+            <h3>Gatekeep first</h3>
+            <p>A trained satire classifier and generic cues keep parody out of the Real/Fake boxes. Clickbait wording is reported on its own line.</p>
+        </article>
+        <article class="step-card">
+            <span class="step-index">02</span>
+            <div class="step-icon">{{ icon('search', 'icon') }}</div>
+            <h3>Check each claim</h3>
+            <p>Claims are matched against trusted outlets and fact-checkers. Evidence is shown with its stance, source and link when one exists.</p>
+        </article>
+        <article class="step-card">
+            <span class="step-index">03</span>
+            <div class="step-icon">{{ icon('shield', 'icon') }}</div>
+            <h3>Read the wording</h3>
+            <p>RoBERTa and a TF-IDF fallback give the final Real/Fake signal. A separate model estimates AI-written text. Every run gets a verifiable audit ID.</p>
+        </article>
+    </div>
+</section>
+
+<section class="main-card media-card" aria-labelledby="media-title">
+    <div class="media-head">
+        <div class="media-icon">{{ icon('image', 'icon') }}</div>
+        <div>
+            <h2 id="media-title">Check an image, video or audio file</h2>
             <p class="hint">The app records SHA-256 and perceptual hashes, metadata, C2PA Content Credentials and optional manipulation-detector results. It does not scrape URLs from files.</p>
-            <form action="{{ url_for('analyze_media_page') }}" method="POST" enctype="multipart/form-data" class="form-content">
-                <div class="input-group active">
-                    <label class="sr-only" for="media_file">Media file</label>
-                    <input type="file" id="media_file" name="file" accept="image/*,video/*,audio/*" required>
-                </div>
-                <button type="submit" class="btn-primary">
-                    Check this file <i class="fas fa-arrow-right" aria-hidden="true"></i>
-                </button>
-            </form>
         </div>
-    </main>
-
-    <footer class="site-footer">
-        <p>Version {{ version }}. An automated check is a hint, not a final answer. Read the sources before you share.</p>
-    </footer>
-
-    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
-</body>
-</html>
+    </div>
+    <form action="{{ url_for('analyze_media_page') }}" method="POST" enctype="multipart/form-data" class="form-content media-form">
+        <div class="input-group active">
+            <label class="field-label" for="media_file">Media file</label>
+            <input type="file" id="media_file" name="file" accept="image/*,video/*,audio/*" required>
+        </div>
+        <button type="submit" class="btn-primary">
+            <span class="btn-label">Check this file</span>
+            {{ icon('arrow-right', 'icon btn-icon') }}
+        </button>
+    </form>
+</section>
+{% endblock %}

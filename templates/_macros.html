@@ -1,0 +1,17 @@
+{% macro icon(name, cls='icon') -%}
+<svg class="{{ cls }}" aria-hidden="true" focusable="false"><use href="{{ url_for('static', filename='img/icons.svg') }}#i-{{ name }}"></use></svg>
+{%- endmacro %}
+
+{% macro brand() -%}
+<a class="brand" href="{{ url_for('home') }}" aria-label="Fake News Detector home">
+    <span class="brand-mark">{{ icon('shield', 'icon') }}</span>
+    <span class="brand-name">Fake News <strong>Detector</strong></span>
+</a>
+{%- endmacro %}
+
+{% macro status_pill() -%}
+<div id="status" class="status-pill" role="status" aria-live="polite">
+    <span class="status-dot" aria-hidden="true"></span>
+    <span class="status-text">Checking connection...</span>
+</div>
+{%- endmacro %}

@@ -6,9 +6,12 @@ import hashlib
 import json
 import logging
 import os
+import time
+import uuid
 from pathlib import Path
 
 from flask import Flask, Response, g, jsonify, render_template, request
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from . import __version__, audit, media, provenance, security, webhooks
 from .config import Settings
@@ -52,6 +55,9 @@ def create_app(
         JSON_SORT_KEYS=False,
         SETTINGS=settings,
     )
+    if settings.trust_proxy:
+        # Trust one reverse-proxy hop for scheme, host and client address.
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
     engine = detector or Detector.from_settings(settings, base_dir=root)
     audit_store = audit.build_audit_store(settings)
@@ -96,6 +102,20 @@ def create_app(
                 return response
         return None
 
+    @app.before_request
+    def start_request():
+        g.request_started = time.perf_counter()
+        incoming = request.headers.get("X-Request-ID", "")
+        if (
+            incoming
+            and len(incoming) <= 128
+            and all(ch.isalnum() or ch in "-_." for ch in incoming)
+        ):
+            g.request_id = incoming
+        else:
+            g.request_id = uuid.uuid4().hex[:16]
+        return None
+
     @app.after_request
     def add_rate_headers(response):
         headers = getattr(g, "rate_limit_headers", None)
@@ -104,22 +124,82 @@ def create_app(
                 response.headers.setdefault(key, value)
         return response
 
+    @app.after_request
+    def harden_response(response):
+        response.headers.setdefault("X-Request-ID", getattr(g, "request_id", ""))
+        if settings.security_headers:
+            response.headers.setdefault("X-Content-Type-Options", "nosniff")
+            response.headers.setdefault("X-Frame-Options", "DENY")
+            response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+            response.headers.setdefault(
+                "Permissions-Policy", "camera=(), microphone=(), geolocation=()"
+            )
+            response.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin")
+            response.headers.setdefault(
+                "Content-Security-Policy",
+                "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
+                "script-src 'self'; font-src 'self'; connect-src 'self'; object-src 'none'; "
+                "base-uri 'self'; frame-ancestors 'none'; form-action 'self'",
+            )
+            if request.is_secure and not settings.debug:
+                response.headers.setdefault(
+                    "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
+                )
+        if (
+            settings.request_logging
+            and not request.path.startswith("/static/")
+            and request.path not in {"/livez", "/health"}
+        ):
+            started = getattr(g, "request_started", None)
+            duration_ms = (time.perf_counter() - started) * 1000 if started else 0.0
+            logger.info(
+                "request id=%s method=%s path=%s status=%s duration_ms=%.1f",
+                getattr(g, "request_id", "-"),
+                request.method,
+                request.path,
+                response.status_code,
+                duration_ms,
+            )
+        return response
+
     def _engines() -> dict[str, str]:
         return engine.engine_status()
+
+    def _ready(engines: dict[str, str]) -> bool:
+        # The AI-text, decision and provenance layers are auxiliary. They do
+        # not count as a Real/Fake engine for readiness.
+        return any(
+            engines.get(name) == "ready"
+            for name in ("web", "transformer", "legacy")
+        )
 
     @app.get("/")
     def home():
         return render_template("index.html", engines=_engines(), version=__version__)
 
+    @app.get("/livez")
+    def livez():
+        return jsonify({"status": "alive", "version": __version__}), 200
+
+    @app.get("/readyz")
+    def readyz():
+        engines = _engines()
+        ready = _ready(engines)
+        return (
+            jsonify(
+                {
+                    "status": "ready" if ready else "not_ready",
+                    "version": __version__,
+                    "engines": engines,
+                }
+            ),
+            200 if ready else 503,
+        )
+
     @app.get("/health")
     def health():
         engines = _engines()
-        # The AI-text, decision and provenance layers are auxiliary. They do
-        # not count as a Real/Fake engine for readiness.
-        ready = any(
-            engines.get(name) == "ready"
-            for name in ("web", "transformer", "legacy")
-        )
+        ready = _ready(engines)
         return (
             jsonify(
                 {
@@ -266,6 +346,14 @@ def _error_response(message: str, *, json_response: bool, status: int = 422, met
             trail=[],
             truncated=False,
             ai=None,
+            content_type=None,
+            content_confidence=0.0,
+            claims=[],
+            decision=None,
+            provenance={},
+            audit=None,
+            clickbait=None,
+            conflict=False,
         ),
         status,
     )
@@ -365,6 +453,8 @@ def _handle(
         decision=verdict.decision,
         provenance=record_provenance,
         audit=record,
+        clickbait=verdict.clickbait,
+        conflict=verdict.conflict,
     )
 
 

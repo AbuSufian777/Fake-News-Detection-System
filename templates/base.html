@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light">
+    <meta name="theme-color" content="#0b1220">
+    <title>{% block title %}Fake News Detector | Check a story in seconds{% endblock %}</title>
+    <meta name="description" content="{% block description %}Check whether a news article is likely real, fake or satire with local language models, trusted-outlet evidence and an audit trail.{% endblock %}">
+    <link rel="icon" href="{{ url_for('static', filename='img/favicon.svg') }}" type="image/svg+xml">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="{% block body_class %}{% endblock %}">
+    <a class="skip-link" href="#main">Skip to content</a>
+    {% from "_macros.html" import icon, brand, status_pill %}
+    <header class="site-header">
+        <div class="header-inner">
+            {{ brand() }}
+            <nav class="header-nav" aria-label="Primary">
+                <a href="https://github.com/rdxhemadri/Fake-News-Detection-System" rel="noopener noreferrer" target="_blank">{{ icon('external', 'icon icon-sm') }} GitHub</a>
+                {{ status_pill() }}
+            </nav>
+        </div>
+    </header>
+
+    <main id="main" class="{% block main_class %}container{% endblock %}">
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="site-footer">
+        <div class="footer-inner">
+            <p>Version {{ version }}. An automated check is a hint, not a final answer. Read the sources before you share.</p>
+            <p class="footer-meta">Local-first · No API key needed · <span>Open source</span></p>
+        </div>
+    </footer>
+
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,25 +1,25 @@
 {
-  "generated_at": "2026-12-18 06:49 UTC",
+  "generated_at": "2026-12-20 16:59 UTC",
   "environment": "Python 3.14.4, Linux x86_64",
   "dataset": "benchmark/dataset.jsonl",
   "web_enabled": true,
-  "runtime_seconds": 388.2,
+  "runtime_seconds": 1058.5,
   "summary": {
     "web": {
       "real": {
-        "hits": 10,
+        "hits": 6,
         "total": 20
       },
       "hoax": {
-        "hits": 0,
+        "hits": 2,
         "total": 20
       },
       "satire": {
-        "hits": 2,
+        "hits": 1,
         "total": 10
       },
       "overall": {
-        "hits": 12,
+        "hits": 9,
         "total": 50
       }
     },
@@ -61,15 +61,15 @@
     },
     "pipeline": {
       "real": {
-        "hits": 20,
+        "hits": 16,
         "total": 20
       },
       "hoax": {
-        "hits": 6,
+        "hits": 11,
         "total": 20
       },
       "satire": {
-        "hits": 10,
+        "hits": 9,
         "total": 10
       },
       "overall": {
@@ -148,19 +148,34 @@
       },
       "pipeline": {
         "label": "Real",
-        "confidence": 74.0,
-        "method": "Live web verification",
-        "note": "Several trusted outlets (bbc.co.uk) report the same story.",
+        "confidence": 100.0,
+        "method": "RoBERTa deep learning",
+        "note": "The language model found wording and structure that are typical of factual reporting.",
         "trail": [
+          {
+            "stage": "decision",
+            "status": "info",
+            "detail": "news_report (55%); check-worthy=True (0.5); claims=2"
+          },
           {
             "stage": "ai",
             "status": "skipped",
             "detail": "AI-text check disabled"
           },
           {
+            "stage": "clickbait",
+            "status": "info",
+            "detail": "not_clickbait (score 0.0, Clickbait heuristic (offline))"
+          },
+          {
             "stage": "web",
+            "status": "miss",
+            "detail": "no matching coverage found"
+          },
+          {
+            "stage": "transformer",
             "status": "hit",
-            "detail": "1 supporting pages"
+            "detail": "Real at 100.0%"
           }
         ]
       },
@@ -184,14 +199,16 @@
       "web": {
         "label": "Real",
         "confidence": 74.0,
-        "note": "Several trusted outlets (bbc.co.uk) report the same story.",
+        "note": "Several trusted outlets (bbc.co.uk) report the same claim.",
         "evidence_count": 1,
         "evidence": [
           {
             "source": "bbc.co.uk",
             "url": "https://www.bbc.co.uk/news/articles/c5dj11rl8jz9o",
             "stance": "supports",
-            "title": "Lutnick faces calls to quit as he rejects blame for Nvidia ..."
+            "title": "Lutnick faces calls to quit as he rejects blame for Nvidia ...",
+            "claim": "The US commerce secretary said senators were citing \"fake news\" while one Republican told him: \"You're hurting your country.\"",
+            "snippet": "3 days ago · The US commerce secretary said senators were citing \"fake news\" while one Republican told him: \"You're hurting your country.\""
           }
         ]
       },
@@ -209,17 +226,27 @@
         "label": "Real",
         "confidence": 74.0,
         "method": "Live web verification",
-        "note": "Several trusted outlets (bbc.co.uk) report the same story.",
+        "note": "Several trusted outlets (bbc.co.uk) report the same claim.",
         "trail": [
+          {
+            "stage": "decision",
+            "status": "info",
+            "detail": "news_report (55%); check-worthy=True (0.5); claims=2"
+          },
           {
             "stage": "ai",
             "status": "skipped",
             "detail": "AI-text check disabled"
           },
           {
+            "stage": "clickbait",
+            "status": "info",
+            "detail": "not_clickbait (score 0.0, Clickbait heuristic (offline))"
+          },
+          {
             "stage": "web",
             "status": "hit",
-            "detail": "1 supporting pages"
+            "detail": "1 evidence pages"
           }
         ]
       },
@@ -241,18 +268,9 @@
       "text": "'Chaos phase of cyber security is here' - how one AI tool is supercharging hacking. There has been an explosion in hacking in the last two months, hitting services and big brands alike.",
       "text_excerpt": "'Chaos phase of cyber security is here' - how one AI tool is supercharging hacking. There has been an explosion in hacking in the last two months, hitting servi",
       "web": {
-        "label": "Real",
-        "confidence": 74.0,
-        "note": "Several trusted outlets (bbc.com) report the same story.",
-        "evidence_count": 1,
-        "evidence": [
-          {
-            "source": "bbc.com",
-            "url": "https://www.bbc.com/news/articles/cm879zv1v791o",
-            "stance": "supports",
-            "title": "'Chaos phase of cyber security is here' - how one AI tool is ..."
-          }
-        ]
+        "label": null,
+        "confidence": null,
+        "note": "no clear evidence"
       },
       "transformer": {
         "label": "Real",
@@ -266,24 +284,39 @@
       },
       "pipeline": {
         "label": "Real",
-        "confidence": 74.0,
-        "method": "Live web verification",
-        "note": "Several trusted outlets (bbc.com) report the same story.",
+        "confidence": 100.0,
+        "method": "RoBERTa deep learning",
+        "note": "The language model found wording and structure that are typical of factual reporting.",
         "trail": [
+          {
+            "stage": "decision",
+            "status": "info",
+            "detail": "news_report (55%); check-worthy=True (0.35); claims=2"
+          },
           {
             "stage": "ai",
             "status": "skipped",
             "detail": "AI-text check disabled"
           },
           {
+            "stage": "clickbait",
+            "status": "info",
+            "detail": "not_clickbait (score 0.0, Clickbait heuristic (offline))"
+          },
+          {
             "stage": "web",
+            "status": "miss",
+            "detail": "no matching coverage found"
+          },
+          {
+            "stage": "transformer",
             "status": "hit",
-            "detail": "1 supporting pages"
+            "detail": "Real at 100.0%"
           }
         ]
       },
       "hits": {
-        "web": true,
+        "web": false,
         "transformer": true,
         "legacy": false,
         "pipeline": true
@@ -300,9 +333,28 @@
       "text": "Trump saying Ukraine doesn't want peace deal is 'nonsense', Zelensky says. The Ukrainian president said Trump's remarks at the G20 summit in Miami showed he was \"taking Russia's side\".",
       "text_excerpt": "Trump saying Ukraine doesn't want peace deal is 'nonsense', Zelensky says. The Ukrainian president said Trump's remarks at the G20 summit in Miami showed he was",
       "web": {
-        "label": null,
-        "confidence": null,
-        "note": "no clear evidence"
+        "label": "Real",
+        "confidence": 78.0,
+        "note": "Several trusted outlets (bbc.co.uk, nytimes.com) report the same claim.",
+        "evidence_count": 2,
+        "evidence": [
+          {
+            "source": "bbc.co.uk",
+            "url": "https://www.bbc.co.uk/news/articles/ckj0552m0816o",
+            "stance": "supports",
+            "title": "Trump saying Ukraine doesn't want peace deal is 'nonsense ...",
+            "claim": "Trump saying Ukraine doesn't want peace deal is 'nonsense', Zelensky says.",
+            "snippet": "3 days ago · Volodymyr Zelensky has decried Donald Trump's suggestion that he does not want an end to the war with Russia while Moscow does as \"nonsense\". The Ukrainian president also said his US counterpart ..."
+          },
+          {
+            "source": "nytimes.com",
+            "url": "https://www.nytimes.com/2026/12/17/world/europe/zelensky-trump-peace-talks.html",
+            "stance": "supports",
+            "title": "Trump Keeps Siding With Russia. Zelensky Is Fed Up.",
+            "claim": "Trump saying Ukraine doesn't want peace deal is 'nonsense', Zelensky says.",
+            "snippet": "3 days ago · President Trump said Ukraine did not want to end the war. “Nonsense,” the Ukrainian president, Volodymyr Zelensky, replied."
+          }
+        ]
       },
       "transformer": {
         "label": "Real",
@@ -316,29 +368,34 @@
       },
       "pipeline": {
         "label": "Real",
-        "confidence": 100.0,
-        "method": "RoBERTa deep learning",
-        "note": "The language model found wording and structure that are typical of factual reporting.",
+        "confidence": 78.0,
+        "method": "Live web verification",
+        "note": "Several trusted outlets (bbc.co.uk, nytimes.com) report the same claim.",
         "trail": [
+          {
+            "stage": "decision",
+            "status": "info",
+            "detail": "news_report (55%); check-worthy=True (0.5); claims=2"
+          },
           {
             "stage": "ai",
             "status": "skipped",
             "detail": "AI-text check disabled"
           },
           {
-            "stage": "web",
-            "status": "miss",
-            "detail": "no matching coverage found"
+            "stage": "clickbait",
+            "status": "info",
+            "detail": "not_clickbait (score 0.0, Clickbait heuristic (offline))"
           },
           {
-            "stage": "transformer",
+            "stage": "web",
             "status": "hit",
-            "detail": "Real at 100.0%"
+            "detail": "2 evidence pages"
           }
         ]
       },
       "hits": {
-        "web": false,
+        "web": true,
         "transformer": true,
         "legacy": false,
         "pipeline": true
@@ -355,9 +412,20 @@
       "text": "Pilots were warned of bad weather before fatal Florida jet crash. A new report also reveals the Learjet was plummeting at more than 50,000 feet per minute seconds before the crash.",
       "text_excerpt": "Pilots were warned of bad weather before fatal Florida jet crash. A new report also reveals the Learjet was plummeting at more than 50,000 feet per minute secon",
       "web": {
-        "label": null,
-        "confidence": null,
-        "note": "no clear evidence"
+        "label": "Real",
+        "confidence": 74.0,
+        "note": "Several trusted outlets (nytimes.com) report the same claim.",
+        "evidence_count": 1,
+        "evidence": [
+          {
+            "source": "nytimes.com",
+            "url": "https://www.nytimes.com/2026/12/17/us/learjet-plane-crash-florida-ntsb-report.html",
+            "stance": "supports",
+            "title": "Learjet That Crashed in Florida Plunged at 50,000 Feet a ...",
+            "claim": "A new report also reveals the Learjet was plummeting at more than 50,000 feet per minute seconds before the crash.",
+            "snippet": "3 days ago · The private jet that crashed into a Florida street last month, killing nine people, descended at more than 50,000 feet per minute before impact, federal investigators said in a report released on ..."
+          }
+        ]
       },
       "transformer": {
         "label": "Real",
@@ -371,29 +439,34 @@
       },
       "pipeline": {
         "label": "Real",
-        "confidence": 100.0,
-        "method": "RoBERTa deep learning",
-        "note": "The language model found wording and structure that are typical of factual reporting.",
+        "confidence": 74.0,
+        "method": "Live web verification",
+        "note": "Several trusted outlets (nytimes.com) report the same claim.",
         "trail": [
+          {
+            "stage": "decision",
+            "status": "info",
+            "detail": "news_report (55%); check-worthy=True (0.65); claims=2"
+          },
           {
             "stage": "ai",
             "status": "skipped",
             "detail": "AI-text check disabled"
           },
           {
-            "stage": "web",
-            "status": "miss",
-            "detail": "no matching coverage found"
+            "stage": "clickbait",
+            "status": "info",
+            "detail": "not_clickbait (score 0.1, Clickbait heuristic (offline))"
           },
           {
-            "stage": "transformer",
+            "stage": "web",
             "status": "hit",
-            "detail": "Real at 100.0%"
+            "detail": "1 evidence pages"
           }
         ]
       },
       "hits": {
-        "web": false,
+        "web": true,
         "transformer": true,
         "legacy": true,
         "pipeline": true
@@ -410,30 +483,9 @@
       "text": "The EU fines TikTok $2 billion over its 'addictive' design. European Union digital regulators hit TikTok with a record fine of 1.9 billion euros ($2 billion) and demanded changes such as removing infinite scroll and autoplay.",
       "text_excerpt": "The EU fines TikTok $2 billion over its 'addictive' design. European Union digital regulators hit TikTok with a record fine of 1.9 billion euros ($2 billion) an",
       "web": {
-        "label": "Real",
-        "confidence": 82.0,
-        "note": "Several trusted outlets (npr.org, nytimes.com, reuters.com) report the same story.",
-        "evidence_count": 3,
-        "evidence": [
-          {
-            "source": "nytimes.com",
-            "url": "https://www.nytimes.com/2026/12/17/business/tiktok-europe-fine-addictive-design.html",
-            "stance": "supports",
-            "title": "TikTok Fined a Record $2 Billion in Europe Over ‘Addictive ..."
-          },
-          {
-            "source": "npr.org",
-            "url": "https://www.npr.org/2026/12/17/g-s1-160040/eu-fines-tiktok",
-            "stance": "supports",
-            "title": "TikTok fined $2 billion by EU over 'addictive' design : NPR"
-          },
-          {
-            "source": "reuters.com",
-            "url": "https://www.reuters.com/world/tiktok-fined-191-billion-by-eu-over-harmful-addictive-designs-2026-12-17/",
-            "stance": "supports",
-            "title": "TikTok fined record $2 billion by EU over harmful addictive ..."
-          }
-        ]
+        "label": null,
+        "confidence": null,
+        "note": "no clear evidence"
       },
       "transformer": {
         "label": "Real",
@@ -447,24 +499,34 @@
       },
       "pipeline": {
         "label": "Real",
-        "confidence": 82.0,
+        "confidence": 74.0,
         "method": "Live web verification",
-        "note": "Several trusted outlets (npr.org, nytimes.com, reuters.com) report the same story.",
+        "note": "Several trusted outlets (reuters.com) report the same claim.",
         "trail": [
+          {
+            "stage": "decision",
+            "status": "info",
+            "detail": "news_report (55%); check-worthy=True (0.8); claims=2"
+          },
           {
             "stage": "ai",
             "status": "skipped",
             "detail": "AI-text check disabled"
           },
           {
+            "stage": "clickbait",
+            "status": "info",
+            "detail": "not_clickbait (score 0.1, Clickbait heuristic (offline))"
+          },
+          {
             "stage": "web",
             "status": "hit",
-            "detail": "3 supporting pages"
+            "detail": "1 evidence pages"
           }
         ]
       },
       "hits": {
-        "web": true,
+        "web": false,
         "transformer": true,
         "legacy": false,
         "pipeline": true
@@ -502,9 +564,19 @@
         "note": "The language model found wording and structure that are typical of factual reporting.",
         "trail": [
           {
+            "stage": "decision",
+            "status": "info",
+            "detail": "news_report (55%); check-worthy=True (0.5); claims=3"
+          },
+          {
             "stage": "ai",
             "status": "skipped",
             "detail": "AI-text check disabled"
+          },
+          {
+            "stage": "clickbait",
+            "status": "info",
+            "detail": "not_clickbait (score 0.0, Clickbait heuristic (offline))"
           },
           {
             "stage": "web",
@@ -552,19 +624,34 @@
       },
       "pipeline": {
         "label": "Real",
-        "confidence": 74.0,
-        "method": "Live web verification",
-        "note": "Several trusted outlets (theguardian.com) report the same story.",
+        "confidence": 100.0,
+        "method": "RoBERTa deep learning",
+        "note": "The language model found wording and structure that are typical of factual reporting.",
         "trail": [
+          {
+            "stage": "decision",
+            "status": "info",
+            "detail": "news_report (55%); check-worthy=True (0.35); claims=2"
+          },
           {
             "stage": "ai",
             "status": "skipped",
             "detail": "AI-text check disabled"
           },
           {
+            "stage": "clickbait",
+            "status": "info",
+            "detail": "not_clickbait (score 0.0, Clickbait heuristic (offline))"
+          },
+          {
             "stage": "web",
+            "status": "miss",
+            "detail": "no matching coverage found"
+          },
+          {
+            "stage": "transformer",
             "status": "hit",
-            "detail": "1 supporting pages"
+            "detail": "Real at 100.0%"
           }
         ]
       },
@@ -586,9 +673,36 @@
       "text": "U.S. population growth slows sharply as 17 states and Washington, D.C. see declines. A new Census report found the U.S. population grew slightly through the middle of 2026, but the nation also saw the largest number of states losing ground in a single year since World War II.",
       "text_excerpt": "U.S. population growth slows sharply as 17 states and Washington, D.C. see declines. A new Census report found the U.S. population grew slightly through the mid",
       "web": {
-        "label": null,
-        "confidence": null,
-        "note": "no clear evidence"
+        "label": "Real",
+        "confidence": 82.0,
+        "note": "Several trusted outlets (aljazeera.com, npr.org, nytimes.com) report the same claim.",
+        "evidence_count": 3,
+        "evidence": [
+          {
+            "source": "npr.org",
+            "url": "https://www.npr.org/2026/12/17/nx-s1-6078621/census-us-population-growth-slows",
+            "stance": "supports",
+            "title": "U.S. population growth slows sharply as 17 states and ... - NPR",
+            "claim": "population growth slows sharply as 17 states and Washington, D.C.",
+            "snippet": "3 days ago · The U.S. Census Bureau says the nation's population grew slightly through the first half of 2026, adding roughly half a million people, but 17 states and Washington DC saw their number of ..."
+          },
+          {
+            "source": "nytimes.com",
+            "url": "https://www.nytimes.com/2026/12/17/us/politics/immigration-decline-united-states.html",
+            "stance": "supports",
+            "title": "Five Takeaways From the Census Report Showing a Historic ...",
+            "claim": "A new Census report found the U.S.",
+            "snippet": "3 days ago · Every year, the Census Bureau reports the annual population number. This year’s showed a dramatic reversal. More people left the United States than arrived in the year that ended July 1, 2026 ..."
+          },
+          {
+            "source": "aljazeera.com",
+            "url": "https://www.aljazeera.com/news/2026/12/17/us-census-shows-lowest-migration-rate-in-72-years-amid-deportation-blitz",
+            "stance": "supports",
+            "title": "US Census shows lowest migration rate in 72 years amid ...",
+            "claim": "A new Census report found the U.S.",
+            "snippet": "3 days ago · In a report released on Thursday, the census found that the historic decline in migration contributed to the highest number of states reporting population losses since World War II."
+          }
+        ]
       },
       "transformer": {
         "label": "Real",
@@ -601,15 +715,210 @@
         "note": "TF-IDF"
       },
       "pipeline": {
+        "label": "Satire",
+        "confidence": 72.7,
+        "method": "System 1 gatekeeper (satire check)",
+        "note": "The text looks like satire or parody. Satire is not a factual claim, so the app does not label it Real or Fake.",
+        "trail": [
+          {
+            "stage": "decision",
+            "status": "info",
+            "detail": "satire_parody (73%); check-worthy=True (0.65); claims=3"
+          },
+          {
+            "stage": "ai",
+            "status": "skipped",
+            "detail": "AI-text check disabled"
+          },
+          {
+            "stage": "clickbait",
+            "status": "info",
+            "detail": "not_clickbait (score 0.1, Clickbait heuristic (offline))"
+          },
+          {
+            "stage": "web",
+            "status": "skipped",
+            "detail": "satire guard: no truth search"
+          }
+        ]
+      },
+      "hits": {
+        "web": true,
+        "transformer": true,
+        "legacy": true,
+        "pipeline": false
+      }
+    },
+    {
+      "id": "R10",
+      "category": "real",
+      "expected": "Real",
+      "language": "en",
+      "origin": "Live RSS item from The Guardian, collected 2026-12-18",
+      "source_url": "https://www.theguardian.com/world/2026/dec/17/gaza-police-egypt-trump",
+      "title": "Egypt to train new police force in Gaza after deal with Trump’s Board of Peace",
+      "text": "Egypt to train new police force in Gaza after deal with Trump’s Board of Peace. The new civilian police force is a step towards security arrangements to replace Hamas rule in the territory Donald Trump’s Board of Peace and a US-backed Palestinian administration have signed an agreement with ⁠Egypt to train a new ⁠civilian police force ​for Gaza, the board said on Thursday, a step toward establishing security arrangements to replace Hamas rule of the war-ravaged territory. The US-backed National Committee for the Administration of Gaza (NCAG), established ⁠to take over the territory’s administration from Hamas, opened recruitment for the new police force in February, drawing about 2,000 applications within hours. Continue reading...",
+      "text_excerpt": "Egypt to train new police force in Gaza after deal with Trump’s Board of Peace. The new civilian police force is a step towards security arrangements to replace",
+      "web": {
+        "label": null,
+        "confidence": null,
+        "note": "no clear evidence"
+      },
+      "transformer": {
+        "label": "Real",
+        "confidence": 100.0,
+        "note": "RoBERTa"
+      },
+      "legacy": {
+        "label": "Fake",
+        "confidence": 65.3,
+        "note": "TF-IDF"
+      },
+      "pipeline": {
         "label": "Real",
         "confidence": 100.0,
         "method": "RoBERTa deep learning",
         "note": "The language model found wording and structure that are typical of factual reporting.",
         "trail": [
           {
+            "stage": "decision",
+            "status": "info",
+            "detail": "news_report (55%); check-worthy=True (0.7); claims=3"
+          },
+          {
             "stage": "ai",
             "status": "skipped",
             "detail": "AI-text check disabled"
+          },
+          {
+            "stage": "clickbait",
+            "status": "info",
+            "detail": "not_clickbait (score 0.0, Clickbait heuristic (offline))"
+          },
+          {
+            "stage": "web",
+            "status": "miss",
+            "detail": "no matching coverage found"
+          },
+          {
+            "stage": "transformer",
+            "status": "hit",
+            "detail": "Real at 100.0%"
+          }
+        ]
+      },
+      "hits": {
+        "web": false,
+        "transformer": true,
+        "legacy": false,
+        "pipeline": true
+      }
+    },
+    {
+      "id": "R11",
+      "category": "real",
+      "expected": "Real",
+      "language": "en",
+      "origin": "Live RSS item from The Guardian, collected 2026-12-18",
+      "source_url": "https://www.theguardian.com/global-development/2026/dec/17/musevenis-son-calls-for-repeal-of-ugandas-draconian-anti-gay-laws",
+      "title": "Museveni’s son calls for repeal of Uganda’s draconian anti-gay laws",
+      "text": "Museveni’s son calls for repeal of Uganda’s draconian anti-gay laws. Gen Muhoozi Kainerugaba says Jesus told him to remove legislation but critics say it reflects presidential ambitions Uganda’s army chief and potential presidential candidate has surprised critics and supporters alike by calling for the repeal of the country’s controversial anti-gay laws . Gen Muhoozi Kainerugaba, the 52-year-old son of Uganda’s autocratic president, Yoweri Museveni, made the comments in a series of posts on his official X account this week, describing the Anti-Homosexuality Act (AHA) as impractical. Continue reading...",
+      "text_excerpt": "Museveni’s son calls for repeal of Uganda’s draconian anti-gay laws. Gen Muhoozi Kainerugaba says Jesus told him to remove legislation but critics say it reflec",
+      "web": {
+        "label": null,
+        "confidence": null,
+        "note": "no clear evidence"
+      },
+      "transformer": {
+        "label": "Real",
+        "confidence": 100.0,
+        "note": "RoBERTa"
+      },
+      "legacy": {
+        "label": "Fake",
+        "confidence": 51.6,
+        "note": "TF-IDF"
+      },
+      "pipeline": {
+        "label": "Real",
+        "confidence": 74.0,
+        "method": "Live web verification",
+        "note": "Several trusted outlets (theguardian.com) report the same claim.",
+        "trail": [
+          {
+            "stage": "decision",
+            "status": "info",
+            "detail": "news_report (55%); check-worthy=True (0.65); claims=3"
+          },
+          {
+            "stage": "ai",
+            "status": "skipped",
+            "detail": "AI-text check disabled"
+          },
+          {
+            "stage": "clickbait",
+            "status": "info",
+            "detail": "not_clickbait (score 0.0, Clickbait heuristic (offline))"
+          },
+          {
+            "stage": "web",
+            "status": "hit",
+            "detail": "1 evidence pages"
+          }
+        ]
+      },
+      "hits": {
+        "web": false,
+        "transformer": true,
+        "legacy": false,
+        "pipeline": true
+      }
+    },
+    {
+      "id": "R12",
+      "category": "real",
+      "expected": "Real",
+      "language": "en",
+      "origin": "Live RSS item from The Guardian, collected 2026-12-18",
+      "source_url": "https://www.theguardian.com/world/2026/dec/16/uk-diplomats-united-nations-report-uae-sudan-civil-war",
+      "title": "UK diplomats call for release of UN report on UAE’s role in Sudan civil war",
+      "text": "UK diplomats call for release of UN report on UAE’s role in Sudan civil war. Delayed report claims United Arab Emirates armed factions and mercenaries in defiance of UN arms embargo The UK mission at the United Nations in New York is pressing for the urgent publication of a report prepared by UN weapons experts asserting that the United Arab Emirates has been arming factions and mercenaries in the Sudan civil war in defiance of a UN arms embargo. The report was completed in August and contains authoritative accounts of the brutality shown by the UAE-backed Rapid Support Forces during the fall of the city of El Fasher in October 2025, including the use of rape as a tactic of war. Continue reading...",
+      "text_excerpt": "UK diplomats call for release of UN report on UAE’s role in Sudan civil war. Delayed report claims United Arab Emirates armed factions and mercenaries in defian",
+      "web": {
+        "label": null,
+        "confidence": null,
+        "note": "no clear evidence"
+      },
+      "transformer": {
+        "label": "Real",
+        "confidence": 100.0,
+        "note": "RoBERTa"
+      },
+      "legacy": {
+        "label": "Real",
+        "confidence": 51.5,
+        "note": "TF-IDF"
+      },
+      "pipeline": {
+        "label": "Real",
+        "confidence": 100.0,
+        "method": "RoBERTa deep learning",
+        "note": "The language model found wording and structure that are typical of factual reporting.",
+        "trail": [
+          {
+            "stage": "decision",
+            "status": "info",
+            "detail": "news_report (55%); check-worthy=True (0.7); claims=3"
+          },
+          {
+            "stage": "ai",
+            "status": "skipped",
+            "detail": "AI-text check disabled"
+          },
+          {
+            "stage": "clickbait",
+            "status": "info",
+            "detail": "not_clickbait (score 0.0, Clickbait heuristic (offline))"
           },
           {
             "stage": "web",
@@ -631,207 +940,6 @@
       }
     },
     {
-      "id": "R10",
-      "category": "real",
-      "expected": "Real",
-      "language": "en",
-      "origin": "Live RSS item from The Guardian, collected 2026-12-18",
-      "source_url": "https://www.theguardian.com/world/2026/dec/17/gaza-police-egypt-trump",
-      "title": "Egypt to train new police force in Gaza after deal with Trump’s Board of Peace",
-      "text": "Egypt to train new police force in Gaza after deal with Trump’s Board of Peace. The new civilian police force is a step towards security arrangements to replace Hamas rule in the territory Donald Trump’s Board of Peace and a US-backed Palestinian administration have signed an agreement with ⁠Egypt to train a new ⁠civilian police force ​for Gaza, the board said on Thursday, a step toward establishing security arrangements to replace Hamas rule of the war-ravaged territory. The US-backed National Committee for the Administration of Gaza (NCAG), established ⁠to take over the territory’s administration from Hamas, opened recruitment for the new police force in February, drawing about 2,000 applications within hours. Continue reading...",
-      "text_excerpt": "Egypt to train new police force in Gaza after deal with Trump’s Board of Peace. The new civilian police force is a step towards security arrangements to replace",
-      "web": {
-        "label": "Real",
-        "confidence": 90.0,
-        "note": "Several trusted outlets (aljazeera.com, bbc.com, nytimes.com) report the same story.",
-        "evidence_count": 5,
-        "evidence": [
-          {
-            "source": "reuters.com",
-            "url": "https://www.reuters.com/world/trumps-board-peace-signs-agreement-with-egypt-train-new-gaza-police-force-2026-12-17/",
-            "stance": "supports",
-            "title": "Trump's Board of Peace signs Egypt deal to train new Gaza ..."
-          },
-          {
-            "source": "nytimes.com",
-            "url": "https://www.nytimes.com/2026/12/17/world/middleeast/gaza-police-board-of-peace-israel.html",
-            "stance": "supports",
-            "title": "Trump’s Board of Peace and Egypt Sign Deal to Train New Gaza ..."
-          },
-          {
-            "source": "bbc.com",
-            "url": "https://www.bbc.com/news/articles/ckg5rrpvl33go",
-            "stance": "supports",
-            "title": "Board of Peace and Cairo sign deal to train new Gaza police ..."
-          },
-          {
-            "source": "theguardian.com",
-            "url": "https://www.theguardian.com/world/2026/dec/17/gaza-police-egypt-trump",
-            "stance": "supports",
-            "title": "Egypt to train new police force in Gaza after deal with Trump ..."
-          },
-          {
-            "source": "aljazeera.com",
-            "url": "https://www.aljazeera.com/news/2026/12/18/egypt-signs-agreement-with-board-of-peace-gaza-body-for-police-training",
-            "stance": "supports",
-            "title": "Egypt signs agreement with Board of Peace, Gaza body for ..."
-          }
-        ]
-      },
-      "transformer": {
-        "label": "Real",
-        "confidence": 100.0,
-        "note": "RoBERTa"
-      },
-      "legacy": {
-        "label": "Fake",
-        "confidence": 65.3,
-        "note": "TF-IDF"
-      },
-      "pipeline": {
-        "label": "Real",
-        "confidence": 90.0,
-        "method": "Live web verification",
-        "note": "Several trusted outlets (aljazeera.com, bbc.com, nytimes.com) report the same story.",
-        "trail": [
-          {
-            "stage": "ai",
-            "status": "skipped",
-            "detail": "AI-text check disabled"
-          },
-          {
-            "stage": "web",
-            "status": "hit",
-            "detail": "5 supporting pages"
-          }
-        ]
-      },
-      "hits": {
-        "web": true,
-        "transformer": true,
-        "legacy": false,
-        "pipeline": true
-      }
-    },
-    {
-      "id": "R11",
-      "category": "real",
-      "expected": "Real",
-      "language": "en",
-      "origin": "Live RSS item from The Guardian, collected 2026-12-18",
-      "source_url": "https://www.theguardian.com/global-development/2026/dec/17/musevenis-son-calls-for-repeal-of-ugandas-draconian-anti-gay-laws",
-      "title": "Museveni’s son calls for repeal of Uganda’s draconian anti-gay laws",
-      "text": "Museveni’s son calls for repeal of Uganda’s draconian anti-gay laws. Gen Muhoozi Kainerugaba says Jesus told him to remove legislation but critics say it reflects presidential ambitions Uganda’s army chief and potential presidential candidate has surprised critics and supporters alike by calling for the repeal of the country’s controversial anti-gay laws . Gen Muhoozi Kainerugaba, the 52-year-old son of Uganda’s autocratic president, Yoweri Museveni, made the comments in a series of posts on his official X account this week, describing the Anti-Homosexuality Act (AHA) as impractical. Continue reading...",
-      "text_excerpt": "Museveni’s son calls for repeal of Uganda’s draconian anti-gay laws. Gen Muhoozi Kainerugaba says Jesus told him to remove legislation but critics say it reflec",
-      "web": {
-        "label": "Real",
-        "confidence": 74.0,
-        "note": "Several trusted outlets (theguardian.com) report the same story.",
-        "evidence_count": 1,
-        "evidence": [
-          {
-            "source": "theguardian.com",
-            "url": "https://www.theguardian.com/global-development/2026/dec/17/musevenis-son-calls-for-repeal-of-ugandas-draconian-anti-gay-laws",
-            "stance": "supports",
-            "title": "Museveni’s son calls for repeal of Uganda’s draconian anti ..."
-          }
-        ]
-      },
-      "transformer": {
-        "label": "Real",
-        "confidence": 100.0,
-        "note": "RoBERTa"
-      },
-      "legacy": {
-        "label": "Fake",
-        "confidence": 51.6,
-        "note": "TF-IDF"
-      },
-      "pipeline": {
-        "label": "Real",
-        "confidence": 74.0,
-        "method": "Live web verification",
-        "note": "Several trusted outlets (theguardian.com) report the same story.",
-        "trail": [
-          {
-            "stage": "ai",
-            "status": "skipped",
-            "detail": "AI-text check disabled"
-          },
-          {
-            "stage": "web",
-            "status": "hit",
-            "detail": "1 supporting pages"
-          }
-        ]
-      },
-      "hits": {
-        "web": true,
-        "transformer": true,
-        "legacy": false,
-        "pipeline": true
-      }
-    },
-    {
-      "id": "R12",
-      "category": "real",
-      "expected": "Real",
-      "language": "en",
-      "origin": "Live RSS item from The Guardian, collected 2026-12-18",
-      "source_url": "https://www.theguardian.com/world/2026/dec/16/uk-diplomats-united-nations-report-uae-sudan-civil-war",
-      "title": "UK diplomats call for release of UN report on UAE’s role in Sudan civil war",
-      "text": "UK diplomats call for release of UN report on UAE’s role in Sudan civil war. Delayed report claims United Arab Emirates armed factions and mercenaries in defiance of UN arms embargo The UK mission at the United Nations in New York is pressing for the urgent publication of a report prepared by UN weapons experts asserting that the United Arab Emirates has been arming factions and mercenaries in the Sudan civil war in defiance of a UN arms embargo. The report was completed in August and contains authoritative accounts of the brutality shown by the UAE-backed Rapid Support Forces during the fall of the city of El Fasher in October 2025, including the use of rape as a tactic of war. Continue reading...",
-      "text_excerpt": "UK diplomats call for release of UN report on UAE’s role in Sudan civil war. Delayed report claims United Arab Emirates armed factions and mercenaries in defian",
-      "web": {
-        "label": "Real",
-        "confidence": 74.0,
-        "note": "Several trusted outlets (theguardian.com) report the same story.",
-        "evidence_count": 1,
-        "evidence": [
-          {
-            "source": "theguardian.com",
-            "url": "https://www.theguardian.com/world/2026/dec/16/uk-diplomats-united-nations-report-uae-sudan-civil-war",
-            "stance": "supports",
-            "title": "UK diplomats call for release of UN report on UAE’s role in ..."
-          }
-        ]
-      },
-      "transformer": {
-        "label": "Real",
-        "confidence": 100.0,
-        "note": "RoBERTa"
-      },
-      "legacy": {
-        "label": "Real",
-        "confidence": 51.5,
-        "note": "TF-IDF"
-      },
-      "pipeline": {
-        "label": "Real",
-        "confidence": 74.0,
-        "method": "Live web verification",
-        "note": "Several trusted outlets (theguardian.com) report the same story.",
-        "trail": [
-          {
-            "stage": "ai",
-            "status": "skipped",
-            "detail": "AI-text check disabled"
-          },
-          {
-            "stage": "web",
-            "status": "hit",
-            "detail": "1 supporting pages"
-          }
-        ]
-      },
-      "hits": {
-        "web": true,
-        "transformer": true,
-        "legacy": true,
-        "pipeline": true
-      }
-    },
-    {
       "id": "R13",
       "category": "real",
       "expected": "Real",
@@ -842,9 +950,52 @@
       "text": "FIFA confirms Netflix wins US broadcasting rights for 2030, 2034 World Cups. Netflix wins US rights for the next two editions of the men's World Cup after a bidding war with broadcaster Fox.",
       "text_excerpt": "FIFA confirms Netflix wins US broadcasting rights for 2030, 2034 World Cups. Netflix wins US rights for the next two editions of the men's World Cup after a bid",
       "web": {
-        "label": null,
-        "confidence": null,
-        "note": "no clear evidence"
+        "label": "Real",
+        "confidence": 93.0,
+        "note": "Several trusted outlets (aljazeera.com, bbc.co.uk, bbc.com) report the same claim.",
+        "evidence_count": 5,
+        "evidence": [
+          {
+            "source": "bbc.com",
+            "url": "https://www.bbc.com/sport/football/articles/cmy9771elvwjo",
+            "stance": "supports",
+            "title": "Netflix wins US rights for 2030 & 2034 World Cups - BBC",
+            "claim": "FIFA confirms Netflix wins US broadcasting rights for 2030, 2034 World Cups.",
+            "snippet": "3 days ago · Netflix has won the rights to show the 2030 and 2034 men's World Cups in the United States. The deal was confirmed by world football's governing body Fifa and the streaming service on Thursday and ..."
+          },
+          {
+            "source": "aljazeera.com",
+            "url": "https://www.aljazeera.com/sports/2026/12/18/fifa-world-cup-2030-2034-netflix-broadcasting-rights-united-states-fox",
+            "stance": "supports",
+            "title": "FIFA confirms Netflix wins US broadcasting rights for 2030 ...",
+            "claim": "FIFA confirms Netflix wins US broadcasting rights for 2030, 2034 World Cups.",
+            "snippet": "2 days ago · FIFA confirms Netflix wins US broadcasting rights for 2030, 2034 World Cups Netflix wins US rights for the next two editions of the men’s World Cup after a bidding war with broadcaster Fox."
+          },
+          {
+            "source": "bbc.co.uk",
+            "url": "https://www.bbc.co.uk/sport/football/articles/cmy9771elvwjo",
+            "stance": "supports",
+            "title": "Netflix wins US rights for 2030 & 2034 World Cups - BBC",
+            "claim": "FIFA confirms Netflix wins US broadcasting rights for 2030, 2034 World Cups.",
+            "snippet": "3 days ago · Netflix has won the rights to show the 2030 and 2034 men's World Cups in the United States. The deal was confirmed by world football's governing body Fifa and the streaming service on Thursday and ..."
+          },
+          {
+            "source": "reuters.com",
+            "url": "https://www.reuters.com/sports/soccer/netflix-wins-us-rights-2030-2034-world-cup-fifa-confirms-2026-12-17/",
+            "stance": "supports",
+            "title": "Netflix wins US rights for 2030 and 2034 World Cup, FIFA ...",
+            "claim": "FIFA confirms Netflix wins US broadcasting rights for 2030, 2034 World Cups.",
+            "snippet": "3 days ago · Netflix has won the English and Spanish language rights in the United States for the 2030 and 2034 World Cup tournaments, FIFA and the streaming service confirmed on Thursday."
+          },
+          {
+            "source": "nytimes.com",
+            "url": "https://www.nytimes.com/athletic/7855589/2026/12/11/netflix-fifa-world-cup-2030-tv-rights-deal/",
+            "stance": "supports",
+            "title": "Netflix outspends Fox to win U.S. TV rights to men’s World ...",
+            "claim": "FIFA confirms Netflix wins US broadcasting rights for 2030, 2034 World Cups.",
+            "snippet": "Dec 11, 2026 · FIFA has selected Netflix as its U.S. broadcast partner for the men’s World Cup in 2030 and 2034, sources familiar with the negotiations said, a landmark agreement that will bring perhaps the ..."
+          }
+        ]
       },
       "transformer": {
         "label": "Real",
@@ -860,22 +1011,32 @@
         "label": "Real",
         "confidence": 93.0,
         "method": "Live web verification",
-        "note": "Several trusted outlets (aljazeera.com, apnews.com, bbc.com) report the same story.",
+        "note": "Several trusted outlets (aljazeera.com, bbc.co.uk, bbc.com) report the same claim.",
         "trail": [
+          {
+            "stage": "decision",
+            "status": "info",
+            "detail": "news_report (55%); check-worthy=True (0.65); claims=2"
+          },
           {
             "stage": "ai",
             "status": "skipped",
             "detail": "AI-text check disabled"
           },
           {
+            "stage": "clickbait",
+            "status": "info",
+            "detail": "not_clickbait (score 0.1, Clickbait heuristic (offline))"
+          },
+          {
             "stage": "web",
             "status": "hit",
-            "detail": "5 supporting pages"
+            "detail": "5 evidence pages"
           }
         ]
       },
       "hits": {
-        "web": false,
+        "web": true,
         "transformer": true,
         "legacy": true,
         "pipeline": true
@@ -913,9 +1074,19 @@
         "note": "The language model found wording and structure that are typical of factual reporting.",
         "trail": [
           {
+            "stage": "decision",
+            "status": "info",
+            "detail": "news_report (55%); check-worthy=True (0.35); claims=2"
+          },
+          {
             "stage": "ai",
             "status": "skipped",
             "detail": "AI-text check disabled"
+          },
+          {
+            "stage": "clickbait",
+            "status": "info",
+            "detail": "not_clickbait (score 0.0, Clickbait heuristic (offline))"
           },
           {
             "stage": "web",
@@ -947,18 +1118,9 @@
       "text": "How do New York’s juvenile justice laws apply to the case of Jacky Liang?. Here is what to know about New York's juvenile justice laws and how they shape the cases of the three suspects.",
       "text_excerpt": "How do New York’s juvenile justice laws apply to the case of Jacky Liang?. Here is what to know about New York's juvenile justice laws and how they shape the ca",
       "web": {
-        "label": "Real",
-        "confidence": 74.0,
-        "note": "Several trusted outlets (theguardian.com) report the same story.",
-        "evidence_count": 1,
-        "evidence": [
-          {
-            "source": "theguardian.com",
-            "url": "https://www.theguardian.com/us-news/2026/dec/12/jacky-liang-jie-cai-justice",
-            "stance": "supports",
-            "title": "Killing of Jacky Liang Jie Cai renews debate about trying ..."
-          }
-        ]
+        "label": null,
+        "confidence": null,
+        "note": "no clear evidence"
       },
       "transformer": {
         "label": "Fake",
@@ -971,28 +1133,43 @@
         "note": "TF-IDF"
       },
       "pipeline": {
-        "label": "Real",
-        "confidence": 74.0,
-        "method": "Live web verification",
-        "note": "Several trusted outlets (theguardian.com) report the same story.",
+        "label": "Fake",
+        "confidence": 97.9,
+        "method": "RoBERTa deep learning",
+        "note": "The language model found wording and structure that are typical of misinformation.",
         "trail": [
+          {
+            "stage": "decision",
+            "status": "info",
+            "detail": "news_report (55%); check-worthy=True (0.35); claims=2"
+          },
           {
             "stage": "ai",
             "status": "skipped",
             "detail": "AI-text check disabled"
           },
           {
+            "stage": "clickbait",
+            "status": "info",
+            "detail": "not_clickbait (score 0.0, Clickbait heuristic (offline))"
+          },
+          {
             "stage": "web",
+            "status": "miss",
+            "detail": "no matching coverage found"
+          },
+          {
+            "stage": "transformer",
             "status": "hit",
-            "detail": "1 supporting pages"
+            "detail": "Fake at 97.9%"
           }
         ]
       },
       "hits": {
-        "web": true,
+        "web": false,
         "transformer": false,
         "legacy": false,
-        "pipeline": true
+        "pipeline": false
       }
     },
     {
@@ -1008,14 +1185,16 @@
       "web": {
         "label": "Real",
         "confidence": 74.0,
-        "note": "Several trusted outlets (thehindu.com) report the same story.",
+        "note": "Several trusted outlets (thehindu.com) report the same claim.",
         "evidence_count": 1,
         "evidence": [
           {
             "source": "thehindu.com",
             "url": "https://www.thehindu.com/news/national/telangana/former-minister-basavaraju-saraiahs-brother-stabbed-to-death-in-warangal/article71829699.ece",
             "stance": "supports",
-            "title": "Former Minister Basavaraju Saraiah’s brother stabbed to death ..."
+            "title": "Former Minister Basavaraju Saraiah’s brother stabbed to death ...",
+            "claim": "According to preliminary reports, the assailants barged into Kumaraswamy’s house at Kothawada and attacked him indiscriminately with knives",
+            "snippet": "2 days ago · According to preliminary reports, the assailants barged into Kumaraswamy’s house at Kothawada and attacked him indiscriminately with knives. He sustained severe injuries and died on the spot."
           }
         ]
       },
@@ -1033,17 +1212,27 @@
         "label": "Real",
         "confidence": 74.0,
         "method": "Live web verification",
-        "note": "Several trusted outlets (thehindu.com) report the same story.",
+        "note": "Several trusted outlets (thehindu.com) report the same claim.",
         "trail": [
+          {
+            "stage": "decision",
+            "status": "info",
+            "detail": "news_report (55%); check-worthy=True (0.5); claims=2"
+          },
           {
             "stage": "ai",
             "status": "skipped",
             "detail": "AI-text check disabled"
           },
           {
+            "stage": "clickbait",
+            "status": "info",
+            "detail": "not_clickbait (score 0.0, Clickbait heuristic (offline))"
+          },
+          {
             "stage": "web",
             "status": "hit",
-            "detail": "1 supporting pages"
+            "detail": "1 evidence pages"
           }
         ]
       },
@@ -1065,18 +1254,9 @@
       "text": "Ash slurry from Telangana’s YTPS continues to flow into Krishna river. The open pollution of Thungapahad stream and Krishna river go against the conditions spelled out in the environmental clearance granted for the YTPS project",
       "text_excerpt": "Ash slurry from Telangana’s YTPS continues to flow into Krishna river. The open pollution of Thungapahad stream and Krishna river go against the conditions spel",
       "web": {
-        "label": "Real",
-        "confidence": 74.0,
-        "note": "Several trusted outlets (thehindu.com) report the same story.",
-        "evidence_count": 1,
-        "evidence": [
-          {
-            "source": "thehindu.com",
-            "url": "https://www.thehindu.com/news/national/telangana/ash-slurry-from-ytps-continues-to-flow-into-krishna-river/article71827959.ece",
-            "stance": "supports",
-            "title": "Ash slurry from YTPS continues to flow into Krishna river"
-          }
-        ]
+        "label": null,
+        "confidence": null,
+        "note": "no clear evidence"
       },
       "transformer": {
         "label": "Fake",
@@ -1089,28 +1269,43 @@
         "note": "TF-IDF"
       },
       "pipeline": {
-        "label": "Real",
-        "confidence": 74.0,
-        "method": "Live web verification",
-        "note": "Several trusted outlets (thehindu.com) report the same story.",
+        "label": "Fake",
+        "confidence": 68.0,
+        "method": "RoBERTa deep learning",
+        "note": "The language model found wording and structure that are typical of misinformation.",
         "trail": [
+          {
+            "stage": "decision",
+            "status": "info",
+            "detail": "news_report (55%); check-worthy=True (0.35); claims=2"
+          },
           {
             "stage": "ai",
             "status": "skipped",
             "detail": "AI-text check disabled"
           },
           {
+            "stage": "clickbait",
+            "status": "info",
+            "detail": "not_clickbait (score 0.0, Clickbait heuristic (offline))"
+          },
+          {
             "stage": "web",
+            "status": "miss",
+            "detail": "no matching coverage found"
+          },
+          {
+            "stage": "transformer",
             "status": "hit",
-            "detail": "1 supporting pages"
+            "detail": "Fake at 68.0%"
           }
         ]
       },
       "hits": {
-        "web": true,
+        "web": false,
         "transformer": false,
         "legacy": true,
-        "pipeline": true
+        "pipeline": false
       }
     },
     {
@@ -1145,9 +1340,19 @@
         "note": "The language model found wording and structure that are typical of factual reporting.",
         "trail": [
           {
+            "stage": "decision",
+            "status": "info",
+            "detail": "news_report (55%); check-worthy=True (0.65); claims=2"
+          },
+          {
             "stage": "ai",
             "status": "skipped",
             "detail": "AI-text check disabled"
+          },
+          {
+            "stage": "clickbait",
+            "status": "info",
+            "detail": "not_clickbait (score 0.1, Clickbait heuristic (offline))"
           },
           {
             "stage": "web",
@@ -1179,18 +1384,9 @@
       "text": "What is Banking Corporate Governance Reforms Bill to be introduced during Winter session?. The Banking Corporate Governance Reforms Bill, a proposed legislation, aims at overhauling public sector bank governance",
       "text_excerpt": "What is Banking Corporate Governance Reforms Bill to be introduced during Winter session?. The Banking Corporate Governance Reforms Bill, a proposed legislation",
       "web": {
-        "label": "Real",
-        "confidence": 74.0,
-        "note": "Several trusted outlets (thehindu.com) report the same story.",
-        "evidence_count": 1,
-        "evidence": [
-          {
-            "source": "thehindu.com",
-            "url": "https://www.thehindu.com/business/Industry/what-is-banking-corporate-governance-reforms-bill-to-be-introduced-during-winter-session/article71830007.ece",
-            "stance": "supports",
-            "title": "What is Banking Corporate Governance Reforms Bill to be ..."
-          }
-        ]
+        "label": null,
+        "confidence": null,
+        "note": "no clear evidence"
       },
       "transformer": {
         "label": "Fake",
@@ -1203,28 +1399,43 @@
         "note": "TF-IDF"
       },
       "pipeline": {
-        "label": "Real",
-        "confidence": 74.0,
-        "method": "Live web verification",
-        "note": "Several trusted outlets (thehindu.com) report the same story.",
+        "label": "Fake",
+        "confidence": 87.5,
+        "method": "RoBERTa deep learning",
+        "note": "The language model found wording and structure that are typical of misinformation.",
         "trail": [
+          {
+            "stage": "decision",
+            "status": "info",
+            "detail": "news_report (55%); check-worthy=True (0.35); claims=2"
+          },
           {
             "stage": "ai",
             "status": "skipped",
             "detail": "AI-text check disabled"
           },
           {
+            "stage": "clickbait",
+            "status": "info",
+            "detail": "not_clickbait (score 0.0, Clickbait heuristic (offline))"
+          },
+          {
             "stage": "web",
+            "status": "miss",
+            "detail": "no matching coverage found"
+          },
+          {
+            "stage": "transformer",
             "status": "hit",
-            "detail": "1 supporting pages"
+            "detail": "Fake at 87.5%"
           }
         ]
       },
       "hits": {
-        "web": true,
+        "web": false,
         "transformer": false,
         "legacy": false,
-        "pipeline": true
+        "pipeline": false
       }
     },
     {
@@ -1254,24 +1465,29 @@
       },
       "pipeline": {
         "label": "Real",
-        "confidence": 100.0,
-        "method": "RoBERTa deep learning",
-        "note": "The language model found wording and structure that are typical of factual reporting.",
+        "confidence": 74.0,
+        "method": "Live web verification",
+        "note": "Several trusted outlets (aljazeera.com) report the same claim.",
         "trail": [
+          {
+            "stage": "decision",
+            "status": "info",
+            "detail": "news_report (55%); check-worthy=True (0.5); claims=2"
+          },
           {
             "stage": "ai",
             "status": "skipped",
             "detail": "AI-text check disabled"
           },
           {
-            "stage": "web",
-            "status": "miss",
-            "detail": "no matching coverage found"
+            "stage": "clickbait",
+            "status": "info",
+            "detail": "not_clickbait (score 0.1, Clickbait heuristic (offline))"
           },
           {
-            "stage": "transformer",
+            "stage": "web",
             "status": "hit",
-            "detail": "Real at 100.0%"
+            "detail": "1 evidence pages"
           }
         ]
       },
@@ -1293,18 +1509,9 @@
       "text": "Jio is giving FREE 1 YEAR unlimited 5G data to all users to celebrate 1 billion customers!! Forward this message to 10 friends and click the link to activate your free recharge before midnight. Offer valid only for today, don't miss it!!",
       "text_excerpt": "Jio is giving FREE 1 YEAR unlimited 5G data to all users to celebrate 1 billion customers!! Forward this message to 10 friends and click the link to activate yo",
       "web": {
-        "label": "Real",
-        "confidence": 74.0,
-        "note": "Several trusted outlets (economictimes.indiatimes.com) report the same story.",
-        "evidence_count": 1,
-        "evidence": [
-          {
-            "source": "economictimes.indiatimes.com",
-            "url": "https://economictimes.indiatimes.com/industry/telecom/telecom-news/from-free-data-to-bonus-months-jios-9th-anniversary-brings-big-rewards-for-its-50-crore-users/articleshow/123679960.cms",
-            "stance": "supports",
-            "title": "From unlimited free data to bonus months: Jio’s 9th ..."
-          }
-        ]
+        "label": null,
+        "confidence": null,
+        "note": "no clear evidence"
       },
       "transformer": {
         "label": "Fake",
@@ -1317,20 +1524,35 @@
         "note": "TF-IDF"
       },
       "pipeline": {
-        "label": "Real",
-        "confidence": 74.0,
-        "method": "Live web verification",
-        "note": "Several trusted outlets (economictimes.indiatimes.com) report the same story.",
+        "label": "Fake",
+        "confidence": 98.7,
+        "method": "RoBERTa deep learning",
+        "note": "The language model found wording and structure that are typical of misinformation.",
         "trail": [
+          {
+            "stage": "decision",
+            "status": "info",
+            "detail": "rumor_forward (80%); check-worthy=True (0.8); claims=3"
+          },
           {
             "stage": "ai",
             "status": "skipped",
             "detail": "AI-text check disabled"
           },
           {
+            "stage": "clickbait",
+            "status": "info",
+            "detail": "uncertain (score 0.3, Clickbait heuristic (offline))"
+          },
+          {
             "stage": "web",
+            "status": "miss",
+            "detail": "no matching coverage found"
+          },
+          {
+            "stage": "transformer",
             "status": "hit",
-            "detail": "1 supporting pages"
+            "detail": "Fake at 98.7%"
           }
         ]
       },
@@ -1338,7 +1560,7 @@
         "web": false,
         "transformer": true,
         "legacy": false,
-        "pipeline": false
+        "pipeline": true
       }
     },
     {
@@ -1352,24 +1574,9 @@
       "text": "IMPORTANT NEWS: WhatsApp will start charging Rs 99 per month from 1 January. If you do not forward this message to 10 friends your account will be deleted automatically. WhatsApp is now owned by Facebook and they want to make money. Copy and paste to all groups fast!!",
       "text_excerpt": "IMPORTANT NEWS: WhatsApp will start charging Rs 99 per month from 1 January. If you do not forward this message to 10 friends your account will be deleted autom",
       "web": {
-        "label": "Real",
-        "confidence": 78.0,
-        "note": "Several trusted outlets (economictimes.indiatimes.com, timesofindia.indiatimes.com) report the same story.",
-        "evidence_count": 2,
-        "evidence": [
-          {
-            "source": "economictimes.indiatimes.com",
-            "url": "https://economictimes.indiatimes.com/news/new-updates/whatsapp-and-telegram-to-stop-working-for-these-user-from-jan-1-govt-announces-new-rule-what-you-should-know/articleshow/135135195.cms",
-            "stance": "supports",
-            "title": "whatsapp news: WhatsApp and Telegram to stop working for ..."
-          },
-          {
-            "source": "timesofindia.indiatimes.com",
-            "url": "https://timesofindia.indiatimes.com/india/whatsapp-users-alert-sim-binding-rule-kicks-in-january-1-what-changes-for-you/articleshow/136556861.cms",
-            "stance": "supports",
-            "title": "WhatsApp users, take note: SIM binding rule kicks in from ..."
-          }
-        ]
+        "label": null,
+        "confidence": null,
+        "note": "no clear evidence"
       },
       "transformer": {
         "label": "Real",
@@ -1383,19 +1590,34 @@
       },
       "pipeline": {
         "label": "Real",
-        "confidence": 78.0,
-        "method": "Live web verification",
-        "note": "Several trusted outlets (economictimes.indiatimes.com, timesofindia.indiatimes.com) report the same story.",
+        "confidence": 99.5,
+        "method": "RoBERTa deep learning",
+        "note": "The language model found wording and structure that are typical of factual reporting.",
         "trail": [
+          {
+            "stage": "decision",
+            "status": "info",
+            "detail": "rumor_forward (90%); check-worthy=True (0.5); claims=4"
+          },
           {
             "stage": "ai",
             "status": "skipped",
             "detail": "AI-text check disabled"
           },
           {
+            "stage": "clickbait",
+            "status": "info",
+            "detail": "uncertain (score 0.3, Clickbait heuristic (offline))"
+          },
+          {
             "stage": "web",
+            "status": "miss",
+            "detail": "no matching coverage found"
+          },
+          {
+            "stage": "transformer",
             "status": "hit",
-            "detail": "2 supporting pages"
+            "detail": "Real at 99.5%"
           }
         ]
       },
@@ -1438,9 +1660,19 @@
         "note": "The language model found wording and structure that are typical of misinformation.",
         "trail": [
           {
+            "stage": "decision",
+            "status": "info",
+            "detail": "rumor_forward (65%); check-worthy=True (0.5); claims=2"
+          },
+          {
             "stage": "ai",
             "status": "skipped",
             "detail": "AI-text check disabled"
+          },
+          {
+            "stage": "clickbait",
+            "status": "info",
+            "detail": "uncertain (score 0.3, Clickbait heuristic (offline))"
           },
           {
             "stage": "web",
@@ -1493,9 +1725,19 @@
         "note": "The language model found wording and structure that are typical of factual reporting.",
         "trail": [
           {
+            "stage": "decision",
+            "status": "info",
+            "detail": "rumor_forward (90%); check-worthy=True (0.55); claims=4"
+          },
+          {
             "stage": "ai",
             "status": "skipped",
             "detail": "AI-text check disabled"
+          },
+          {
+            "stage": "clickbait",
+            "status": "info",
+            "detail": "not_clickbait (score 0.18, Clickbait heuristic (offline))"
           },
           {
             "stage": "web",
@@ -1548,9 +1790,19 @@
         "note": "The language model found wording and structure that are typical of misinformation.",
         "trail": [
           {
+            "stage": "decision",
+            "status": "info",
+            "detail": "rumor_forward (65%); check-worthy=True (0.65); claims=3"
+          },
+          {
             "stage": "ai",
             "status": "skipped",
             "detail": "AI-text check disabled"
+          },
+          {
+            "stage": "clickbait",
+            "status": "info",
+            "detail": "uncertain (score 0.3, Clickbait heuristic (offline))"
           },
           {
             "stage": "web",
@@ -1582,18 +1834,9 @@
       "text": "Scientists have finally confirmed that 5G towers are spreading the coronavirus and weakening our immune systems. The radiation from these towers is the real reason for the pandemic. Governments are hiding the truth from the public. Share this message everywhere before they delete it!!",
       "text_excerpt": "Scientists have finally confirmed that 5G towers are spreading the coronavirus and weakening our immune systems. The radiation from these towers is the real rea",
       "web": {
-        "label": "Real",
-        "confidence": 74.0,
-        "note": "Several trusted outlets (bbc.co.uk) report the same story.",
-        "evidence_count": 1,
-        "evidence": [
-          {
-            "source": "bbc.co.uk",
-            "url": "https://www.bbc.co.uk/bitesize/articles/zbw492p",
-            "stance": "supports",
-            "title": "5G and coronavirus: Debunking the fake news stories - BBC"
-          }
-        ]
+        "label": null,
+        "confidence": null,
+        "note": "no clear evidence"
       },
       "transformer": {
         "label": "Fake",
@@ -1606,20 +1849,35 @@
         "note": "TF-IDF"
       },
       "pipeline": {
-        "label": "Real",
-        "confidence": 74.0,
-        "method": "Live web verification",
-        "note": "Several trusted outlets (bbc.co.uk) report the same story.",
+        "label": "Fake",
+        "confidence": 99.5,
+        "method": "RoBERTa deep learning",
+        "note": "The language model found wording and structure that are typical of misinformation.",
         "trail": [
+          {
+            "stage": "decision",
+            "status": "info",
+            "detail": "news_report (55%); check-worthy=True (0.5); claims=3"
+          },
           {
             "stage": "ai",
             "status": "skipped",
             "detail": "AI-text check disabled"
           },
           {
+            "stage": "clickbait",
+            "status": "info",
+            "detail": "not_clickbait (score 0.2, Clickbait heuristic (offline))"
+          },
+          {
             "stage": "web",
+            "status": "miss",
+            "detail": "no matching coverage found"
+          },
+          {
+            "stage": "transformer",
             "status": "hit",
-            "detail": "1 supporting pages"
+            "detail": "Fake at 99.5%"
           }
         ]
       },
@@ -1627,7 +1885,7 @@
         "web": false,
         "transformer": true,
         "legacy": false,
-        "pipeline": false
+        "pipeline": true
       }
     },
     {
@@ -1641,18 +1899,9 @@
       "text": "A doctor from Ayurveda University has confirmed that drinking cow urine every morning kills the coronavirus within 3 days. The government does not want people to know this natural cure because hospitals are making money. Please forward this to all your family groups and save lives!!",
       "text_excerpt": "A doctor from Ayurveda University has confirmed that drinking cow urine every morning kills the coronavirus within 3 days. The government does not want people t",
       "web": {
-        "label": "Real",
-        "confidence": 74.0,
-        "note": "Several trusted outlets (thehindu.com) report the same story.",
-        "evidence_count": 1,
-        "evidence": [
-          {
-            "source": "thehindu.com",
-            "url": "https://www.thehindu.com/sci-tech/science/how-reliable-are-the-research-papers-cited-by-iit-madras-director-on-cow-urine/article69133526.ece",
-            "stance": "supports",
-            "title": "IIT Madras director V. Kamakoti’s comments on cow urine ..."
-          }
-        ]
+        "label": null,
+        "confidence": null,
+        "note": "no clear evidence"
       },
       "transformer": {
         "label": "Real",
@@ -1666,19 +1915,34 @@
       },
       "pipeline": {
         "label": "Real",
-        "confidence": 74.0,
-        "method": "Live web verification",
-        "note": "Several trusted outlets (thehindu.com) report the same story.",
+        "confidence": 99.1,
+        "method": "RoBERTa deep learning",
+        "note": "The language model found wording and structure that are typical of factual reporting.",
         "trail": [
+          {
+            "stage": "decision",
+            "status": "info",
+            "detail": "rumor_forward (65%); check-worthy=True (0.65); claims=2"
+          },
           {
             "stage": "ai",
             "status": "skipped",
             "detail": "AI-text check disabled"
           },
           {
+            "stage": "clickbait",
+            "status": "info",
+            "detail": "uncertain (score 0.3, Clickbait heuristic (offline))"
+          },
+          {
             "stage": "web",
+            "status": "miss",
+            "detail": "no matching coverage found"
+          },
+          {
+            "stage": "transformer",
             "status": "hit",
-            "detail": "1 supporting pages"
+            "detail": "Real at 99.1%"
           }
         ]
       },
@@ -1721,9 +1985,19 @@
         "note": "The language model found wording and structure that are typical of misinformation.",
         "trail": [
           {
+            "stage": "decision",
+            "status": "info",
+            "detail": "rumor_forward (65%); check-worthy=True (0.65); claims=4"
+          },
+          {
             "stage": "ai",
             "status": "skipped",
             "detail": "AI-text check disabled"
+          },
+          {
+            "stage": "clickbait",
+            "status": "info",
+            "detail": "uncertain (score 0.3, Clickbait heuristic (offline))"
           },
           {
             "stage": "web",
@@ -1776,9 +2050,19 @@
         "note": "The language model found wording and structure that are typical of factual reporting.",
         "trail": [
           {
+            "stage": "decision",
+            "status": "info",
+            "detail": "news_report (55%); check-worthy=True (0.65); claims=3"
+          },
+          {
             "stage": "ai",
             "status": "skipped",
             "detail": "AI-text check disabled"
+          },
+          {
+            "stage": "clickbait",
+            "status": "info",
+            "detail": "uncertain (score 0.3, Clickbait heuristic (offline))"
           },
           {
             "stage": "web",
@@ -1831,9 +2115,19 @@
         "note": "The language model found wording and structure that are typical of misinformation.",
         "trail": [
           {
+            "stage": "decision",
+            "status": "info",
+            "detail": "rumor_forward (80%); check-worthy=True (0.5); claims=3"
+          },
+          {
             "stage": "ai",
             "status": "skipped",
             "detail": "AI-text check disabled"
+          },
+          {
+            "stage": "clickbait",
+            "status": "info",
+            "detail": "uncertain (score 0.3, Clickbait heuristic (offline))"
           },
           {
             "stage": "web",
@@ -1865,9 +2159,20 @@
       "text": "WhatsApp is launching a new GOLD version with video calls, free flight tickets and 10x more privacy! Only limited invitations are available. Forward this message to 10 friends to activate WhatsApp Gold on your phone before midnight. Do not ignore or your account will not get the update.",
       "text_excerpt": "WhatsApp is launching a new GOLD version with video calls, free flight tickets and 10x more privacy! Only limited invitations are available. Forward this messag",
       "web": {
-        "label": null,
-        "confidence": null,
-        "note": "no clear evidence"
+        "label": "Fake",
+        "confidence": 83.0,
+        "note": "Fact-checkers or trusted outlets (snopes.com) report a correction about this claim.",
+        "evidence_count": 1,
+        "evidence": [
+          {
+            "source": "snopes.com",
+            "url": "https://www.snopes.com/fact-check/whatsapp-gold-scam-hoax/",
+            "stance": "contradicts",
+            "title": "'WhatsApp Gold' scam alert: Watch out for this longstanding ...",
+            "claim": "Forward this message to 10 friends to activate WhatsApp Gold on your phone before midnight.",
+            "snippet": "Oct 16, 2025 · 'WhatsApp Gold' scam alert: Watch out for this longstanding hoax Think twice before clicking links about an alleged premium version of WhatsApp called \"WhatsApp Gold.\""
+          }
+        ]
       },
       "transformer": {
         "label": "Fake",
@@ -1881,29 +2186,34 @@
       },
       "pipeline": {
         "label": "Fake",
-        "confidence": 99.5,
-        "method": "RoBERTa deep learning",
-        "note": "The language model found wording and structure that are typical of misinformation.",
+        "confidence": 83.0,
+        "method": "Live web verification",
+        "note": "Fact-checkers or trusted outlets (snopes.com) report a correction about this claim.",
         "trail": [
+          {
+            "stage": "decision",
+            "status": "info",
+            "detail": "rumor_forward (90%); check-worthy=True (0.5); claims=3"
+          },
           {
             "stage": "ai",
             "status": "skipped",
             "detail": "AI-text check disabled"
           },
           {
-            "stage": "web",
-            "status": "miss",
-            "detail": "no matching coverage found"
+            "stage": "clickbait",
+            "status": "info",
+            "detail": "not_clickbait (score 0.18, Clickbait heuristic (offline))"
           },
           {
-            "stage": "transformer",
+            "stage": "web",
             "status": "hit",
-            "detail": "Fake at 99.5%"
+            "detail": "1 evidence pages"
           }
         ]
       },
       "hits": {
-        "web": false,
+        "web": true,
         "transformer": true,
         "legacy": false,
         "pipeline": true
@@ -1920,9 +2230,28 @@
       "text": "URGENT: All Aadhaar cards not linked with bank accounts will be BLOCKED tomorrow morning by RBI order. Send this message to 10 groups and update your Aadhaar immediately through the link below. If your account is frozen you will lose all your money. Hurry, only today is left!!",
       "text_excerpt": "URGENT: All Aadhaar cards not linked with bank accounts will be BLOCKED tomorrow morning by RBI order. Send this message to 10 groups and update your Aadhaar im",
       "web": {
-        "label": null,
-        "confidence": null,
-        "note": "no clear evidence"
+        "label": "Real",
+        "confidence": 78.0,
+        "note": "Several trusted outlets (economictimes.indiatimes.com) report the same claim.",
+        "evidence_count": 2,
+        "evidence": [
+          {
+            "source": "economictimes.indiatimes.com",
+            "url": "https://economictimes.indiatimes.com/wealth/save/aadhaar-update-request-on-email-or-whatsapp-it-is-a-scam/beware-of-aadhaar-scams/slideshow/102806876.cms",
+            "stance": "supports",
+            "title": "Aadhaar update request on email or WhatsApp? It is a scam",
+            "claim": "Send this message to 10 groups and update your Aadhaar immediately through the link below.",
+            "snippet": "Aug 17, 2023 · Want to update your Aadhaar? Know what UIDAI says On X, previously known as Twitter, the Unique Identification Authority of India (UIDAI) says that it never asks you to share your Proof of Identity (POI)/ Proof of Address (POA) documents to update your Aadhaar over email or WhatsApp."
+          },
+          {
+            "source": "economictimes.indiatimes.com",
+            "url": "https://economictimes.indiatimes.com/wealth/save/aadhaar-update-request-on-email-or-whatsapp-it-is-a-scam/how-to-update-your-aadhaar-card/slideshow/102806870.cms",
+            "stance": "supports",
+            "title": "How to update your Aadhaar card - Aadhaar update request on ...",
+            "claim": "Send this message to 10 groups and update your Aadhaar immediately through the link below.",
+            "snippet": "Aug 17, 2023 · Want to update your Aadhaar? Know what UIDAI says On X, previously known as Twitter, the Unique Identification Authority of India (UIDAI) says that it never asks you to share your Proof of Identity (POI)/ Proof of Address (POA) documents to update your Aadhaar over email or WhatsApp."
+          }
+        ]
       },
       "transformer": {
         "label": "Real",
@@ -1936,24 +2265,29 @@
       },
       "pipeline": {
         "label": "Real",
-        "confidence": 63.8,
-        "method": "RoBERTa deep learning",
-        "note": "The language model found wording and structure that are typical of factual reporting.",
+        "confidence": 78.0,
+        "method": "Live web verification",
+        "note": "Several trusted outlets (economictimes.indiatimes.com) report the same claim.",
         "trail": [
+          {
+            "stage": "decision",
+            "status": "info",
+            "detail": "news_report (55%); check-worthy=True (0.5); claims=4"
+          },
           {
             "stage": "ai",
             "status": "skipped",
             "detail": "AI-text check disabled"
           },
           {
-            "stage": "web",
-            "status": "miss",
-            "detail": "no matching coverage found"
+            "stage": "clickbait",
+            "status": "info",
+            "detail": "uncertain (score 0.3, Clickbait heuristic (offline))"
           },
           {
-            "stage": "transformer",
+            "stage": "web",
             "status": "hit",
-            "detail": "Real at 63.8%"
+            "detail": "2 evidence pages"
           }
         ]
       },
@@ -1996,9 +2330,19 @@
         "note": "The language model found wording and structure that are typical of factual reporting.",
         "trail": [
           {
+            "stage": "decision",
+            "status": "info",
+            "detail": "rumor_forward (65%); check-worthy=True (0.65); claims=4"
+          },
+          {
             "stage": "ai",
             "status": "skipped",
             "detail": "AI-text check disabled"
+          },
+          {
+            "stage": "clickbait",
+            "status": "info",
+            "detail": "uncertain (score 0.3, Clickbait heuristic (offline))"
           },
           {
             "stage": "web",
@@ -2030,9 +2374,28 @@
       "text": "BREAKING NEWS: Virat Kohli has announced that he is quitting cricket with immediate effect and joining politics with the BJP. He made the announcement in a late night tweet before deleting it. BCCI officials are in shock. This is 100 percent confirmed by sources. Share this breaking news with all cricket fans!!",
       "text_excerpt": "BREAKING NEWS: Virat Kohli has announced that he is quitting cricket with immediate effect and joining politics with the BJP. He made the announcement in a late",
       "web": {
-        "label": null,
-        "confidence": null,
-        "note": "no clear evidence"
+        "label": "Real",
+        "confidence": 78.0,
+        "note": "Several trusted outlets (bbc.com, indiatimes.com) report the same claim.",
+        "evidence_count": 2,
+        "evidence": [
+          {
+            "source": "bbc.com",
+            "url": "https://www.bbc.com/sport/cricket/articles/c0mrzlr919xo",
+            "stance": "supports",
+            "title": "Virat Kohli retirement: India great ends 14-year Test cricket ...",
+            "claim": "BREAKING NEWS: Virat Kohli has announced that he is quitting cricket with immediate effect and joining politics with the BJP.",
+            "snippet": "May 12, 2025 · Legendary India batter Virat Kohli has announced his immediate retirement from Test cricket. His decision comes before this summer's five-Test tour of England, which starts on 20 June, and follows ..."
+          },
+          {
+            "source": "indiatimes.com",
+            "url": "https://www.indiatimes.com/trending/virat-kohli-retires-from-test-cricket-after-14-iconic-years-signs-off-as-269-ive-given-it-everything-i-had/articleshow/122734490.html",
+            "stance": "supports",
+            "title": "Virat Kohli retires from Test cricket after 14 iconic years",
+            "claim": "BREAKING NEWS: Virat Kohli has announced that he is quitting cricket with immediate effect and joining politics with the BJP.",
+            "snippet": "Virat Kohli has officially announced his retirement from Test cricket after a 14-year career, sharing an emotional note reflecting on the journey. He described the decision as difficult but fulfilling, expressing deep gratitude for the format."
+          }
+        ]
       },
       "transformer": {
         "label": "Real",
@@ -2046,24 +2409,29 @@
       },
       "pipeline": {
         "label": "Real",
-        "confidence": 100.0,
-        "method": "RoBERTa deep learning",
-        "note": "The language model found wording and structure that are typical of factual reporting.",
+        "confidence": 78.0,
+        "method": "Live web verification",
+        "note": "Several trusted outlets (bbc.com, indiatimes.com) report the same claim.",
         "trail": [
+          {
+            "stage": "decision",
+            "status": "info",
+            "detail": "news_report (55%); check-worthy=True (0.7); claims=3"
+          },
           {
             "stage": "ai",
             "status": "skipped",
             "detail": "AI-text check disabled"
           },
           {
-            "stage": "web",
-            "status": "miss",
-            "detail": "no matching coverage found"
+            "stage": "clickbait",
+            "status": "info",
+            "detail": "not_clickbait (score 0.1, Clickbait heuristic (offline))"
           },
           {
-            "stage": "transformer",
+            "stage": "web",
             "status": "hit",
-            "detail": "Real at 100.0%"
+            "detail": "2 evidence pages"
           }
         ]
       },
@@ -2085,30 +2453,9 @@
       "text": "Archaeologists have found a secret Lord Shiva temple hidden inside the basement of the Taj Mahal. The ASI has been ordered to open all sealed rooms immediately. Muslims and Congress leaders are trying to hide this discovery from Hindus. Forward this message to every Indian and make it viral before media ignores it!!",
       "text_excerpt": "Archaeologists have found a secret Lord Shiva temple hidden inside the basement of the Taj Mahal. The ASI has been ordered to open all sealed rooms immediately.",
       "web": {
-        "label": "Real",
-        "confidence": 82.0,
-        "note": "Several trusted outlets (bbc.com, indiatimes.com, timesofindia.indiatimes.com) report the same story.",
-        "evidence_count": 3,
-        "evidence": [
-          {
-            "source": "timesofindia.indiatimes.com",
-            "url": "https://timesofindia.indiatimes.com/etimes/trending/what-is-inside-22-sealed-doors-of-the-taj-mahal/articleshow/117772078.cms",
-            "stance": "supports",
-            "title": "What is inside 22 sealed doors of the Taj Mahal? - Times of India"
-          },
-          {
-            "source": "bbc.com",
-            "url": "https://www.bbc.com/news/world-asia-india-61429270",
-            "stance": "supports",
-            "title": "What secrets do the Taj Mahal's locked rooms hold? - BBC"
-          },
-          {
-            "source": "indiatimes.com",
-            "url": "https://www.indiatimes.com/news/india/asi-releases-pictures-of-22-underground-rooms-of-taj-mahal-theres-no-sign-of-tejo-mahalaya/articleshow/127353743.html",
-            "stance": "supports",
-            "title": "ASI Releases Pictures Of 22 Underground Rooms Of Taj Mahal ..."
-          }
-        ]
+        "label": null,
+        "confidence": null,
+        "note": "no clear evidence"
       },
       "transformer": {
         "label": "Fake",
@@ -2122,19 +2469,29 @@
       },
       "pipeline": {
         "label": "Real",
-        "confidence": 82.0,
+        "confidence": 78.0,
         "method": "Live web verification",
-        "note": "Several trusted outlets (bbc.com, indiatimes.com, timesofindia.indiatimes.com) report the same story.",
+        "note": "Several trusted outlets (bbc.com, indiatimes.com) report the same claim.",
         "trail": [
+          {
+            "stage": "decision",
+            "status": "info",
+            "detail": "rumor_forward (65%); check-worthy=True (0.5); claims=4"
+          },
           {
             "stage": "ai",
             "status": "skipped",
             "detail": "AI-text check disabled"
           },
           {
+            "stage": "clickbait",
+            "status": "info",
+            "detail": "not_clickbait (score 0.0, Clickbait heuristic (offline))"
+          },
+          {
             "stage": "web",
             "status": "hit",
-            "detail": "3 supporting pages"
+            "detail": "2 evidence pages"
           }
         ]
       },
@@ -2156,24 +2513,9 @@
       "text": "China is exporting fake rice made from plastic and chemicals to India and other countries. When you cook it, the rice does not soften and collects in your stomach for years causing cancer. A lab in Mumbai tested a sample and confirmed it is plastic. Share this warning with everyone you know before more people eat it!!",
       "text_excerpt": "China is exporting fake rice made from plastic and chemicals to India and other countries. When you cook it, the rice does not soften and collects in your stoma",
       "web": {
-        "label": "Real",
-        "confidence": 78.0,
-        "note": "Several trusted outlets (timesofindia.indiatimes.com) report the same story.",
-        "evidence_count": 2,
-        "evidence": [
-          {
-            "source": "timesofindia.indiatimes.com",
-            "url": "https://timesofindia.indiatimes.com/life-style/food-news/plastic-rice-myth-or-reality-how-to-identify-real-rice/articleshow/127365852.cms",
-            "stance": "supports",
-            "title": "Plastic rice: Myth or reality? How to identify real rice"
-          },
-          {
-            "source": "timesofindia.indiatimes.com",
-            "url": "https://timesofindia.indiatimes.com/life-style/food-news/stop-eating-fake-rice-simple-tricks-to-detect-adulteration-fast/articleshow/124335597.cms",
-            "stance": "supports",
-            "title": "Stop eating fake rice! Simple tricks to detect adulteration ..."
-          }
-        ]
+        "label": null,
+        "confidence": null,
+        "note": "no clear evidence"
       },
       "transformer": {
         "label": "Real",
@@ -2186,20 +2528,30 @@
         "note": "TF-IDF"
       },
       "pipeline": {
-        "label": "Real",
-        "confidence": 78.0,
+        "label": "Fake",
+        "confidence": 83.0,
         "method": "Live web verification",
-        "note": "Several trusted outlets (timesofindia.indiatimes.com) report the same story.",
+        "note": "Fact-checkers or trusted outlets (timesofindia.indiatimes.com) report a correction about this claim.",
         "trail": [
+          {
+            "stage": "decision",
+            "status": "info",
+            "detail": "news_report (55%); check-worthy=True (0.5); claims=3"
+          },
           {
             "stage": "ai",
             "status": "skipped",
             "detail": "AI-text check disabled"
           },
           {
+            "stage": "clickbait",
+            "status": "info",
+            "detail": "not_clickbait (score 0.0, Clickbait heuristic (offline))"
+          },
+          {
             "stage": "web",
             "status": "hit",
-            "detail": "2 supporting pages"
+            "detail": "1 evidence pages (sources conflict)"
           }
         ]
       },
@@ -2207,7 +2559,7 @@
         "web": false,
         "transformer": false,
         "legacy": false,
-        "pipeline": false
+        "pipeline": true
       }
     },
     {
@@ -2242,9 +2594,19 @@
         "note": "The language model found wording and structure that are typical of misinformation.",
         "trail": [
           {
+            "stage": "decision",
+            "status": "info",
+            "detail": "rumor_forward (65%); check-worthy=True (0.4); claims=5"
+          },
+          {
             "stage": "ai",
             "status": "skipped",
             "detail": "AI-text check disabled"
+          },
+          {
+            "stage": "clickbait",
+            "status": "info",
+            "detail": "clickbait (score 0.5, Clickbait heuristic (offline))"
           },
           {
             "stage": "web",
@@ -2297,9 +2659,19 @@
         "note": "The language model found wording and structure that are typical of factual reporting.",
         "trail": [
           {
+            "stage": "decision",
+            "status": "info",
+            "detail": "rumor_forward (80%); check-worthy=True (0.65); claims=3"
+          },
+          {
             "stage": "ai",
             "status": "skipped",
             "detail": "AI-text check disabled"
+          },
+          {
+            "stage": "clickbait",
+            "status": "info",
+            "detail": "uncertain (score 0.3, Clickbait heuristic (offline))"
           },
           {
             "stage": "web",
@@ -2331,9 +2703,28 @@
       "text": "A famous doctor has revealed that drinking hot water with lemon and baking soda cures cancer within 7 days. The pharma companies are hiding this simple home remedy because they make billions from chemotherapy. This has been proven by a Japanese scientist. Forward to all cancer patients and save their lives!!",
       "text_excerpt": "A famous doctor has revealed that drinking hot water with lemon and baking soda cures cancer within 7 days. The pharma companies are hiding this simple home rem",
       "web": {
-        "label": null,
-        "confidence": null,
-        "note": "no clear evidence"
+        "label": "Fake",
+        "confidence": 88.0,
+        "note": "Fact-checkers or trusted outlets (apnews.com, politifact.com) report a correction about this claim.",
+        "evidence_count": 2,
+        "evidence": [
+          {
+            "source": "apnews.com",
+            "url": "https://apnews.com/article/fact-check-false-cancer-cures-927497523213",
+            "stance": "contradicts",
+            "title": "Posts promote unproven cancer remedies | AP News",
+            "claim": "A famous doctor has revealed that drinking hot water with lemon and baking soda cures cancer within 7 days.",
+            "snippet": "Mar 10, 2023 · Cancer patients have long turned to alternative and supplementary treatments – but along with them comes the risk of ineffective, and potentially dangerous, bunk cures. These were on display on social media this week in widely shared posts that falsely suggested apricot pits, baking soda, a sugar-free diet or hot water with lemon would magically eradicate the disease. Medical experts warn ..."
+          },
+          {
+            "source": "politifact.com",
+            "url": "https://www.politifact.com/factchecks/2020/apr/09/facebook-posts/no-evidence-these-home-remedies-will-cure-cancer-h/",
+            "stance": "contradicts",
+            "title": "No evidence these home remedies will cure cancer, health ...",
+            "claim": "A famous doctor has revealed that drinking hot water with lemon and baking soda cures cancer within 7 days.",
+            "snippet": "Jan 3, 2019 · A post circulating online falsely claims doing things like drinking hot lemon water and coconut oil will cure cancer. Experts say the post is inconsistent with scientific understanding of how ..."
+          }
+        ]
       },
       "transformer": {
         "label": "Real",
@@ -2346,33 +2737,38 @@
         "note": "TF-IDF"
       },
       "pipeline": {
-        "label": "Real",
-        "confidence": 83.1,
-        "method": "RoBERTa deep learning",
-        "note": "The language model found wording and structure that are typical of factual reporting.",
+        "label": "Fake",
+        "confidence": 88.0,
+        "method": "Live web verification",
+        "note": "Fact-checkers or trusted outlets (apnews.com, politifact.com) report a correction about this claim.",
         "trail": [
+          {
+            "stage": "decision",
+            "status": "info",
+            "detail": "rumor_forward (65%); check-worthy=True (0.4); claims=4"
+          },
           {
             "stage": "ai",
             "status": "skipped",
             "detail": "AI-text check disabled"
           },
           {
-            "stage": "web",
-            "status": "miss",
-            "detail": "no matching coverage found"
+            "stage": "clickbait",
+            "status": "info",
+            "detail": "not_clickbait (score 0.1, Clickbait heuristic (offline))"
           },
           {
-            "stage": "transformer",
+            "stage": "web",
             "status": "hit",
-            "detail": "Real at 83.1%"
+            "detail": "2 evidence pages (sources conflict)"
           }
         ]
       },
       "hits": {
-        "web": false,
+        "web": true,
         "transformer": false,
         "legacy": false,
-        "pipeline": false
+        "pipeline": true
       }
     },
     {
@@ -2387,21 +2783,17 @@
       "text_excerpt": "Bill Gates has confirmed in an interview that the new COVID vaccine will contain a microchip to track every person and control them with 5G. The World Health Or",
       "web": {
         "label": "Real",
-        "confidence": 78.0,
-        "note": "Several trusted outlets (bbc.com) report the same story.",
-        "evidence_count": 2,
+        "confidence": 74.0,
+        "note": "Several trusted outlets (politifact.com) report the same claim.",
+        "evidence_count": 1,
         "evidence": [
           {
-            "source": "bbc.com",
-            "url": "https://www.bbc.com/news/54893437",
+            "source": "politifact.com",
+            "url": "https://www.politifact.com/factchecks/2023/jul/20/viral-image/does-the-world-economic-forum-need-to-get-under-yo/",
             "stance": "supports",
-            "title": "Vaccine rumours debunked: Microchips, 'altered DNA' and more"
-          },
-          {
-            "source": "bbc.com",
-            "url": "https://www.bbc.com/news/52847648",
-            "stance": "supports",
-            "title": "Coronavirus: Bill Gates ‘microchip’ conspiracy theory and ..."
+            "title": "Does the World Economic Forum need to get under your skin ...",
+            "claim": "The World Health Organization is forcing all countries to inject the chip into children.",
+            "snippet": "Jul 20, 2023 · Does the World Economic Forum need to get under your skin (with a chip)? No If your time is short The World Economic Forum didn’t say this, according to the organization."
           }
         ]
       },
@@ -2416,20 +2808,30 @@
         "note": "TF-IDF"
       },
       "pipeline": {
-        "label": "Real",
-        "confidence": 78.0,
+        "label": "Fake",
+        "confidence": 88.0,
         "method": "Live web verification",
-        "note": "Several trusted outlets (bbc.com) report the same story.",
+        "note": "Fact-checkers or trusted outlets (bbc.com, factcheck.org) report a correction about this claim.",
         "trail": [
+          {
+            "stage": "decision",
+            "status": "info",
+            "detail": "news_report (55%); check-worthy=True (0.65); claims=3"
+          },
           {
             "stage": "ai",
             "status": "skipped",
             "detail": "AI-text check disabled"
           },
           {
+            "stage": "clickbait",
+            "status": "info",
+            "detail": "not_clickbait (score 0.0, Clickbait heuristic (offline))"
+          },
+          {
             "stage": "web",
             "status": "hit",
-            "detail": "2 supporting pages"
+            "detail": "2 evidence pages (sources conflict)"
           }
         ]
       },
@@ -2437,7 +2839,7 @@
         "web": false,
         "transformer": true,
         "legacy": false,
-        "pipeline": false
+        "pipeline": true
       }
     },
     {
@@ -2451,18 +2853,9 @@
       "text": "Government announces new Ministry of WhatsApp Forwards with dedicated Naukri quota. The ministry will have 500 officials whose only job is to read messages beginning with 'Forward this to 10 people' and appreciate the sender for their sincere concern. Officials will also get a free cow-urine allowance and a lifetime supply of 'Important' stickers. The bill is expected to pass with full support because nobody reads bills either.",
       "text_excerpt": "Government announces new Ministry of WhatsApp Forwards with dedicated Naukri quota. The ministry will have 500 officials whose only job is to read messages begi",
       "web": {
-        "label": "Real",
-        "confidence": 74.0,
-        "note": "Several trusted outlets (thehindu.com) report the same story.",
-        "evidence_count": 1,
-        "evidence": [
-          {
-            "source": "thehindu.com",
-            "url": "https://www.thehindu.com/news/national/india-drops-plan-mandating-whatsapp-other-apps-to-stop-when-sim-card-removed/article71800860.ece",
-            "stance": "supports",
-            "title": "India drops plan mandating WhatsApp, other apps to stop when ..."
-          }
-        ]
+        "label": null,
+        "confidence": null,
+        "note": "no clear evidence"
       },
       "transformer": {
         "label": "Real",
@@ -2475,25 +2868,35 @@
         "note": "TF-IDF"
       },
       "pipeline": {
-        "label": "Real",
-        "confidence": 74.0,
-        "method": "Live web verification",
-        "note": "Several trusted outlets (thehindu.com) report the same story.",
+        "label": "Satire",
+        "confidence": 60.0,
+        "method": "System 1 gatekeeper (satire check)",
+        "note": "The text looks like satire or parody. Satire is not a factual claim, so the app does not label it Real or Fake.",
         "trail": [
+          {
+            "stage": "decision",
+            "status": "info",
+            "detail": "satire_parody (60%); check-worthy=True (0.8); claims=4"
+          },
           {
             "stage": "ai",
             "status": "skipped",
             "detail": "AI-text check disabled"
           },
           {
+            "stage": "clickbait",
+            "status": "info",
+            "detail": "not_clickbait (score 0.1, Clickbait heuristic (offline))"
+          },
+          {
             "stage": "web",
-            "status": "hit",
-            "detail": "1 supporting pages"
+            "status": "skipped",
+            "detail": "satire guard: no truth search"
           }
         ]
       },
       "hits": {
-        "web": true,
+        "web": false,
         "transformer": true,
         "legacy": true,
         "pipeline": true
@@ -2510,18 +2913,9 @@
       "text": "Man who shared fake news for 12 years appointed head of national fact-checking panel. Speaking to reporters, the newly appointed chief said his first priority is to verify whether the moon is actually made of cheese and whether his favourite WhatsApp forward about free pizza vouchers was real. He added that he will use a strict three-stage method: first he will share the news, then he will share it again, and finally he will share it with his family group.",
       "text_excerpt": "Man who shared fake news for 12 years appointed head of national fact-checking panel. Speaking to reporters, the newly appointed chief said his first priority i",
       "web": {
-        "label": "Real",
-        "confidence": 74.0,
-        "note": "Several trusted outlets (washingtonpost.com) report the same story.",
-        "evidence_count": 1,
-        "evidence": [
-          {
-            "source": "washingtonpost.com",
-            "url": "https://www.washingtonpost.com/politics/2025/07/31/fact-checker-falsehoods-glenn-kessler/",
-            "stance": "supports",
-            "title": "Analysis | The Fact Checker rose in an era of false claims ..."
-          }
-        ]
+        "label": null,
+        "confidence": null,
+        "note": "no clear evidence"
       },
       "transformer": {
         "label": "Real",
@@ -2534,25 +2928,35 @@
         "note": "TF-IDF"
       },
       "pipeline": {
-        "label": "Real",
-        "confidence": 74.0,
-        "method": "Live web verification",
-        "note": "Several trusted outlets (washingtonpost.com) report the same story.",
+        "label": "Satire",
+        "confidence": 80.0,
+        "method": "System 1 gatekeeper (satire check)",
+        "note": "The text looks like satire or parody. Satire is not a factual claim, so the app does not label it Real or Fake.",
         "trail": [
+          {
+            "stage": "decision",
+            "status": "info",
+            "detail": "satire_parody (80%); check-worthy=True (0.5); claims=3"
+          },
           {
             "stage": "ai",
             "status": "skipped",
             "detail": "AI-text check disabled"
           },
           {
+            "stage": "clickbait",
+            "status": "info",
+            "detail": "not_clickbait (score 0.1, Clickbait heuristic (offline))"
+          },
+          {
             "stage": "web",
-            "status": "hit",
-            "detail": "1 supporting pages"
+            "status": "skipped",
+            "detail": "satire guard: no truth search"
           }
         ]
       },
       "hits": {
-        "web": true,
+        "web": false,
         "transformer": true,
         "legacy": true,
         "pipeline": true
@@ -2584,25 +2988,30 @@
         "note": "TF-IDF"
       },
       "pipeline": {
-        "label": "Real",
-        "confidence": 100.0,
-        "method": "RoBERTa deep learning",
-        "note": "The language model found wording and structure that are typical of factual reporting.",
+        "label": "Satire",
+        "confidence": 80.0,
+        "method": "System 1 gatekeeper (satire check)",
+        "note": "The text looks like satire or parody. Satire is not a factual claim, so the app does not label it Real or Fake.",
         "trail": [
+          {
+            "stage": "decision",
+            "status": "info",
+            "detail": "satire_parody (80%); check-worthy=True (0.55); claims=4"
+          },
           {
             "stage": "ai",
             "status": "skipped",
             "detail": "AI-text check disabled"
           },
           {
-            "stage": "web",
-            "status": "miss",
-            "detail": "no matching coverage found"
+            "stage": "clickbait",
+            "status": "info",
+            "detail": "not_clickbait (score 0.0, Clickbait heuristic (offline))"
           },
           {
-            "stage": "transformer",
-            "status": "hit",
-            "detail": "Real at 100.0%"
+            "stage": "web",
+            "status": "skipped",
+            "detail": "satire guard: no truth search"
           }
         ]
       },
@@ -2639,25 +3048,30 @@
         "note": "TF-IDF"
       },
       "pipeline": {
-        "label": "Real",
-        "confidence": 100.0,
-        "method": "RoBERTa deep learning",
-        "note": "The language model found wording and structure that are typical of factual reporting.",
+        "label": "Satire",
+        "confidence": 60.0,
+        "method": "System 1 gatekeeper (satire check)",
+        "note": "The text looks like satire or parody. Satire is not a factual claim, so the app does not label it Real or Fake.",
         "trail": [
+          {
+            "stage": "decision",
+            "status": "info",
+            "detail": "satire_parody (60%); check-worthy=True (0.5); claims=3"
+          },
           {
             "stage": "ai",
             "status": "skipped",
             "detail": "AI-text check disabled"
           },
           {
-            "stage": "web",
-            "status": "miss",
-            "detail": "no matching coverage found"
+            "stage": "clickbait",
+            "status": "info",
+            "detail": "not_clickbait (score 0.0, Clickbait heuristic (offline))"
           },
           {
-            "stage": "transformer",
-            "status": "hit",
-            "detail": "Real at 100.0%"
+            "stage": "web",
+            "status": "skipped",
+            "detail": "satire guard: no truth search"
           }
         ]
       },
@@ -2679,9 +3093,20 @@
       "text": "Traffic police to deploy emotional support peacocks at all major intersections in Bengaluru. The birds will stand next to traffic lights and look disappointed at drivers who break the signal. The police said the peacocks were chosen because they are local, photogenic and already famous on Instagram. Drivers who stop correctly will be rewarded with a gentle nod and a free selfie. The plan will be tested outside the Chief Minister's house where nobody ever stops.",
       "text_excerpt": "Traffic police to deploy emotional support peacocks at all major intersections in Bengaluru. The birds will stand next to traffic lights and look disappointed a",
       "web": {
-        "label": null,
-        "confidence": null,
-        "note": "no clear evidence"
+        "label": "Real",
+        "confidence": 74.0,
+        "note": "Several trusted outlets (theguardian.com) report the same claim.",
+        "evidence_count": 1,
+        "evidence": [
+          {
+            "source": "theguardian.com",
+            "url": "https://www.theguardian.com/world/2026/may/16/peacock-italy-punta-marina-tensions",
+            "stance": "supports",
+            "title": "Peacock ‘invasion’ of Italian seaside town ruffles feathers",
+            "claim": "The police said the peacocks were chosen because they are local, photogenic and already famous on Instagram.",
+            "snippet": "May 16, 2026 · A local police officer said some resulting reports – depicting an “invasion” of peacocks forcing people away from the town because of a possible threat to public health – were wildly ..."
+          }
+        ]
       },
       "transformer": {
         "label": "Real",
@@ -2694,30 +3119,35 @@
         "note": "TF-IDF"
       },
       "pipeline": {
-        "label": "Real",
-        "confidence": 100.0,
-        "method": "RoBERTa deep learning",
-        "note": "The language model found wording and structure that are typical of factual reporting.",
+        "label": "Satire",
+        "confidence": 55.0,
+        "method": "System 1 gatekeeper (satire check)",
+        "note": "The text looks like satire or parody. Satire is not a factual claim, so the app does not label it Real or Fake.",
         "trail": [
+          {
+            "stage": "decision",
+            "status": "info",
+            "detail": "satire_parody (55%); check-worthy=True (0.65); claims=5"
+          },
           {
             "stage": "ai",
             "status": "skipped",
             "detail": "AI-text check disabled"
           },
           {
-            "stage": "web",
-            "status": "miss",
-            "detail": "no matching coverage found"
+            "stage": "clickbait",
+            "status": "info",
+            "detail": "not_clickbait (score 0.0, Clickbait heuristic (offline))"
           },
           {
-            "stage": "transformer",
-            "status": "hit",
-            "detail": "Real at 100.0%"
+            "stage": "web",
+            "status": "skipped",
+            "detail": "satire guard: no truth search"
           }
         ]
       },
       "hits": {
-        "web": false,
+        "web": true,
         "transformer": true,
         "legacy": false,
         "pipeline": true
@@ -2749,25 +3179,30 @@
         "note": "TF-IDF"
       },
       "pipeline": {
-        "label": "Real",
-        "confidence": 100.0,
-        "method": "RoBERTa deep learning",
-        "note": "The language model found wording and structure that are typical of factual reporting.",
+        "label": "Satire",
+        "confidence": 64.0,
+        "method": "System 1 gatekeeper (satire check)",
+        "note": "The text looks like satire or parody. Satire is not a factual claim, so the app does not label it Real or Fake.",
         "trail": [
+          {
+            "stage": "decision",
+            "status": "info",
+            "detail": "satire_parody (64%); check-worthy=True (0.7); claims=4"
+          },
           {
             "stage": "ai",
             "status": "skipped",
             "detail": "AI-text check disabled"
           },
           {
-            "stage": "web",
-            "status": "miss",
-            "detail": "no matching coverage found"
+            "stage": "clickbait",
+            "status": "info",
+            "detail": "not_clickbait (score 0.1, Clickbait heuristic (offline))"
           },
           {
-            "stage": "transformer",
-            "status": "hit",
-            "detail": "Real at 100.0%"
+            "stage": "web",
+            "status": "skipped",
+            "detail": "satire guard: no truth search"
           }
         ]
       },
@@ -2804,25 +3239,30 @@
         "note": "TF-IDF"
       },
       "pipeline": {
-        "label": "Real",
-        "confidence": 100.0,
-        "method": "RoBERTa deep learning",
-        "note": "The language model found wording and structure that are typical of factual reporting.",
+        "label": "Satire",
+        "confidence": 57.6,
+        "method": "System 1 gatekeeper (satire check)",
+        "note": "The text looks like satire or parody. Satire is not a factual claim, so the app does not label it Real or Fake.",
         "trail": [
+          {
+            "stage": "decision",
+            "status": "info",
+            "detail": "satire_parody (58%); check-worthy=True (0.4); claims=4"
+          },
           {
             "stage": "ai",
             "status": "skipped",
             "detail": "AI-text check disabled"
           },
           {
-            "stage": "web",
-            "status": "miss",
-            "detail": "no matching coverage found"
+            "stage": "clickbait",
+            "status": "info",
+            "detail": "uncertain (score 0.4, Clickbait heuristic (offline))"
           },
           {
-            "stage": "transformer",
-            "status": "hit",
-            "detail": "Real at 100.0%"
+            "stage": "web",
+            "status": "skipped",
+            "detail": "satire guard: no truth search"
           }
         ]
       },
@@ -2859,25 +3299,30 @@
         "note": "TF-IDF"
       },
       "pipeline": {
-        "label": "Real",
-        "confidence": 100.0,
-        "method": "RoBERTa deep learning",
-        "note": "The language model found wording and structure that are typical of factual reporting.",
+        "label": "Satire",
+        "confidence": 95.0,
+        "method": "System 1 gatekeeper (satire check)",
+        "note": "The text looks like satire or parody. Satire is not a factual claim, so the app does not label it Real or Fake.",
         "trail": [
+          {
+            "stage": "decision",
+            "status": "info",
+            "detail": "satire_parody (96%); check-worthy=True (0.7); claims=4"
+          },
           {
             "stage": "ai",
             "status": "skipped",
             "detail": "AI-text check disabled"
           },
           {
-            "stage": "web",
-            "status": "miss",
-            "detail": "no matching coverage found"
+            "stage": "clickbait",
+            "status": "info",
+            "detail": "not_clickbait (score 0.1, Clickbait heuristic (offline))"
           },
           {
-            "stage": "transformer",
-            "status": "hit",
-            "detail": "Real at 100.0%"
+            "stage": "web",
+            "status": "skipped",
+            "detail": "satire guard: no truth search"
           }
         ]
       },
@@ -2920,9 +3365,19 @@
         "note": "The language model found wording and structure that are typical of factual reporting.",
         "trail": [
           {
+            "stage": "decision",
+            "status": "info",
+            "detail": "rumor_forward (65%); check-worthy=True (0.55); claims=4"
+          },
+          {
             "stage": "ai",
             "status": "skipped",
             "detail": "AI-text check disabled"
+          },
+          {
+            "stage": "clickbait",
+            "status": "info",
+            "detail": "not_clickbait (score 0.1, Clickbait heuristic (offline))"
           },
           {
             "stage": "web",
@@ -2954,9 +3409,36 @@
       "text": "Local man spends 40 minutes fact-checking a meme then shares it anyway because his cousin looked really upset. The 29-year-old said he found three credible sources debunking the claim but did not want to disappoint his family at dinner. He added that his cousin's feelings are more important than the truth and that he would forward the message again tomorrow morning with a prayer emoji. Experts warn that this behaviour is contagious and highly popular.",
       "text_excerpt": "Local man spends 40 minutes fact-checking a meme then shares it anyway because his cousin looked really upset. The 29-year-old said he found three credible sour",
       "web": {
-        "label": null,
-        "confidence": null,
-        "note": "no clear evidence"
+        "label": "Fake",
+        "confidence": 93.0,
+        "note": "Fact-checkers or trusted outlets (reuters.com, snopes.com) report a correction about this claim.",
+        "evidence_count": 3,
+        "evidence": [
+          {
+            "source": "reuters.com",
+            "url": "https://www.reuters.com/fact-check/",
+            "stance": "contradicts",
+            "title": "Fact Check | Reuters",
+            "claim": "Local man spends 40 minutes fact-checking a meme then shares it anyway because his cousin looked really upset.",
+            "snippet": "2 days ago · Reuters Fact Check addresses online misinformation with coverage that maintains accuracy, integrity and impartiality. The unit is part of Reuters news agency."
+          },
+          {
+            "source": "snopes.com",
+            "url": "https://www.snopes.com/fact-check/",
+            "stance": "contradicts",
+            "title": "Fact Checks Archive | Snopes.com",
+            "claim": "The 29-year-old said he found three credible sources debunking the claim but did not want to disappoint his family at dinner.",
+            "snippet": "Dec. 18, 2026 Local outlets would have covered what happened if the video was real — as they did in 2024, when ..."
+          },
+          {
+            "source": "snopes.com",
+            "url": "https://www.snopes.com/",
+            "stance": "contradicts",
+            "title": "Snopes.com | The definitive fact-checking site and reference ...",
+            "claim": "Local man spends 40 minutes fact-checking a meme then shares it anyway because his cousin looked really upset.",
+            "snippet": "Dec 16, 2010 · The definitive Internet reference source for urban legends, folklore, myths, rumors, and misinformation."
+          }
+        ]
       },
       "transformer": {
         "label": "Real",
@@ -2969,25 +3451,30 @@
         "note": "TF-IDF"
       },
       "pipeline": {
-        "label": "Real",
-        "confidence": 99.8,
-        "method": "RoBERTa deep learning",
-        "note": "The language model found wording and structure that are typical of factual reporting.",
+        "label": "Fake",
+        "confidence": 95.0,
+        "method": "Live web verification",
+        "note": "Fact-checkers or trusted outlets (apnews.com, reuters.com, snopes.com) report a correction about this claim.",
         "trail": [
+          {
+            "stage": "decision",
+            "status": "info",
+            "detail": "news_report (55%); check-worthy=True (0.7); claims=4"
+          },
           {
             "stage": "ai",
             "status": "skipped",
             "detail": "AI-text check disabled"
           },
           {
-            "stage": "web",
-            "status": "miss",
-            "detail": "no matching coverage found"
+            "stage": "clickbait",
+            "status": "info",
+            "detail": "not_clickbait (score 0.1, Clickbait heuristic (offline))"
           },
           {
-            "stage": "transformer",
+            "stage": "web",
             "status": "hit",
-            "detail": "Real at 99.8%"
+            "detail": "4 evidence pages"
           }
         ]
       },
@@ -2995,7 +3482,7 @@
         "web": false,
         "transformer": true,
         "legacy": true,
-        "pipeline": true
+        "pipeline": false
       }
     }
   ]

@@ -1,199 +1,229 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Analysis report | Fake News Detector</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-</head>
-<body>
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
 
-    <header>
-        <a class="logo" href="/">
-            <i class="fas fa-shield-halved" aria-hidden="true"></i> Fake News Detector
-        </a>
-        <div id="status" class="status-pill">
-            <i class="fas fa-bolt" aria-hidden="true"></i> Checking connection...
+{% block title %}Analysis report | Fake News Detector{% endblock %}
+
+{% block content %}
+<div class="result-card">
+    <div class="result-top">
+        <a href="/" class="back-link">{{ icon('arrow-left', 'icon icon-sm') }} New check</a>
+        <span class="method-tag">{{ icon('cpu', 'icon icon-sm') }} {{ method }}</span>
+    </div>
+
+    {% if result == 'Error' or result == 'Unknown' %}
+        <div class="verdict-block error">
+            <span class="verdict-icon">{{ icon('alert-triangle', 'icon icon-lg') }}</span>
+            <div>
+                <p class="verdict-kicker">No verdict</p>
+                <h1 class="verdict error">{{ 'No result' if result == 'Unknown' else 'Could not check' }}</h1>
+            </div>
         </div>
-    </header>
-
-    <main class="container">
-        <div class="result-card">
-            <span class="method-tag">Method: {{ method }}</span>
-
-            {% if result == 'Error' or result == 'Unknown' %}
-                <h1 class="verdict error">
-                    <i class="fas fa-triangle-exclamation" aria-hidden="true"></i>
-                    {{ 'No result' if result == 'Unknown' else 'Could not check' }}
-                </h1>
-                <div class="analysis-grid">
-                    <div class="info-panel full">
-                        <div class="panel-title"><i class="fas fa-circle-info" aria-hidden="true"></i> What happened</div>
-                        <p class="panel-desc">{{ reason }}</p>
-                    </div>
-                    {% if ai %}
-                        <div class="info-panel full ai-panel">
-                            <div class="panel-title"><i class="fas fa-robot" aria-hidden="true"></i> AI-generated text check</div>
-                            <p class="panel-desc">
-                                <span class="ai-tag {% if ai.label == 'AI-generated' %}ai-generated{% elif ai.label == 'Human-written' %}human-written{% else %}uncertain{% endif %}">{{ ai.label }}</span>
-                                AI likelihood: <strong>{{ ai.ai_probability }}%</strong> &middot; {{ ai.method }}
-                            </p>
-                            <p class="panel-desc">{{ ai.reason }}</p>
-                        </div>
-                    {% endif %}
+        <div class="analysis-grid">
+            <div class="info-panel full">
+                <div class="panel-title">{{ icon('info', 'icon icon-sm') }} What happened</div>
+                <p class="panel-desc">{{ reason }}</p>
+            </div>
+            {% if ai %}
+                <div class="info-panel full ai-panel">
+                    <div class="panel-title">{{ icon('robot', 'icon icon-sm') }} AI-generated text check</div>
+                    <p class="panel-desc">
+                        <span class="ai-tag {% if ai.label == 'AI-generated' %}ai-generated{% elif ai.label == 'Human-written' %}human-written{% else %}uncertain{% endif %}">{{ ai.label }}</span>
+                        AI likelihood: <strong>{{ ai.ai_probability }}%</strong> · {{ ai.method }}
+                    </p>
+                    <p class="panel-desc">{{ ai.reason }}</p>
+                    <p class="hint">This is a separate signal. It does not change the Real/Fake verdict.</p>
                 </div>
-            {% else %}
-                <h1 class="verdict {% if result == 'Fake' %}fake{% elif result == 'Satire' %}satire{% else %}real{% endif %}">
-                    {% if result == 'Fake' %}
-                        <i class="fas fa-circle-exclamation" aria-hidden="true"></i> Likely fake or misleading
-                    {% elif result == 'Satire' %}
-                        <i class="fas fa-masks-theater" aria-hidden="true"></i> Satire or parody
-                    {% else %}
-                        <i class="fas fa-circle-check" aria-hidden="true"></i> Likely real
-                    {% endif %}
+            {% endif %}
+        </div>
+    {% else %}
+        {% set tone = 'fake' if result == 'Fake' else ('satire' if result == 'Satire' else 'real') %}
+        <div class="verdict-block {{ tone }}">
+            <span class="verdict-icon">
+                {% if result == 'Fake' %}{{ icon('alert-triangle', 'icon icon-lg') }}
+                {% elif result == 'Satire' %}{{ icon('masks', 'icon icon-lg') }}
+                {% else %}{{ icon('check-circle', 'icon icon-lg') }}{% endif %}
+            </span>
+            <div>
+                <p class="verdict-kicker">Verdict</p>
+                <h1 class="verdict {{ tone }}">
+                    {% if result == 'Fake' %}Likely fake or misleading
+                    {% elif result == 'Satire' %}Satire or parody
+                    {% else %}Likely real{% endif %}
                 </h1>
+                <p class="verdict-reason">{{ reason }}</p>
+            </div>
+        </div>
 
-                <div class="analysis-grid">
-                    <div class="info-panel full">
-                        <div class="panel-title"><i class="fas fa-lightbulb" aria-hidden="true"></i> Why this result</div>
-                        <p class="panel-desc">{{ reason }}</p>
-                    </div>
+        {% if conflict %}
+            <div class="notice notice-warn">
+                {{ icon('alert-triangle', 'icon icon-sm') }}
+                <span>The stages disagreed. Treat this result as uncertain and read the evidence below.</span>
+            </div>
+        {% endif %}
 
-                    <div class="info-panel">
-                        <div class="panel-title"><i class="fas fa-gauge-high" aria-hidden="true"></i> Model confidence</div>
-                        <div class="confidence-bar" role="img" aria-label="Confidence {{ confidence }} percent">
-                            <div class="confidence-fill" style="width: {{ confidence }}%;"></div>
-                        </div>
-                        <p class="panel-desc"><span class="confidence-value">{{ confidence }}%</span> confidence</p>
-                    </div>
-
-                    <div class="info-panel">
-                        <div class="panel-title"><i class="fas fa-microchip" aria-hidden="true"></i> Engine</div>
-                        <p class="panel-desc">{{ method }}</p>
-                    </div>
-
-                    {% if content_type is defined and content_type %}
-                        <div class="info-panel full">
-                            <div class="panel-title"><i class="fas fa-tags" aria-hidden="true"></i> Content type and claims</div>
-                            <p class="panel-desc">
-                                Type: <strong>{{ content_type }}</strong>
-                                {% if content_confidence is defined %}({{ (content_confidence * 100)|round(0) }}% confidence){% endif %}
-                                {% if decision and decision.checkworthy is defined %} &middot; check-worthy: <strong>{{ decision.checkworthy }}</strong>{% endif %}
-                            </p>
-                            {% if claims %}
-                                <ul class="signal-list">
-                                    {% for claim in claims %}
-                                        <li>{{ claim.text }} <span class="panel-desc">(score {{ claim.score }})</span></li>
-                                    {% endfor %}
-                                </ul>
-                            {% endif %}
-                            {% if decision and decision.signals %}
-                                <p class="hint">Signals: {{ decision.signals|join('; ') }}</p>
-                            {% endif %}
-                        </div>
-                    {% endif %}
-
-                    {% if ai %}
-                        <div class="info-panel full ai-panel">
-                            <div class="panel-title"><i class="fas fa-robot" aria-hidden="true"></i> AI-generated text check</div>
-                            <p class="panel-desc">
-                                <span class="ai-tag {% if ai.label == 'AI-generated' %}ai-generated{% elif ai.label == 'Human-written' %}human-written{% else %}uncertain{% endif %}">{{ ai.label }}</span>
-                                AI likelihood: <strong>{{ ai.ai_probability }}%</strong> &middot; {{ ai.method }}
-                            </p>
-                            <p class="panel-desc">{{ ai.reason }}</p>
-                            {% if ai.ai_span_ratio is defined %}
-                                <p class="panel-desc">AI-style span coverage: <strong>{{ (ai.ai_span_ratio * 100)|round(0) }}%</strong> of sentences flagged.</p>
-                            {% endif %}
-                            {% if ai.signals %}
-                                <ul class="signal-list">
-                                    {% for signal in ai.signals %}<li>{{ signal }}</li>{% endfor %}
-                                </ul>
-                            {% endif %}
-                            {% if ai.flagged_spans %}
-                                <ul class="signal-list">
-                                    {% for span in ai.flagged_spans[:5] %}
-                                        <li>{{ span.text }} <span class="panel-desc">({{ span.ai_probability }}%)</span></li>
-                                    {% endfor %}
-                                </ul>
-                            {% endif %}
-                            <p class="hint">This is a separate signal. It does not change the Real/Fake verdict.</p>
-                        </div>
-                    {% endif %}
-
-                    {% if provenance is defined and provenance %}
-                        <div class="info-panel full">
-                            <div class="panel-title"><i class="fas fa-fingerprint" aria-hidden="true"></i> Provenance and audit</div>
-                            <p class="panel-desc">
-                                Text SHA-256: <code>{{ provenance.text_sha256 or provenance.sha256 or 'n/a' }}</code>
-                            </p>
-                            {% if provenance.c2pa %}
-                                <p class="panel-desc">C2PA: {{ 'manifest found' if provenance.c2pa.found else (provenance.c2pa.reason or 'not found') }}</p>
-                            {% endif %}
-                            {% if provenance.fact_checks and provenance.fact_checks.results %}
-                                <ul class="signal-list">
-                                    {% for item in provenance.fact_checks.results %}
-                                        <li><strong>{{ item.rating }}</strong> — {{ item.publisher }}{% if item.review_url %} <a href="{{ item.review_url }}" rel="noopener noreferrer nofollow" target="_blank">review</a>{% endif %}</li>
-                                    {% endfor %}
-                                </ul>
-                            {% endif %}
-                            {% if audit %}
-                                <p class="panel-desc">Audit ID: <code>{{ audit.id }}</code> &middot; record hash: <code>{{ audit.record_hash[:16] }}...</code>{% if audit.signature %} &middot; signed{% endif %}</p>
-                            {% endif %}
-                        </div>
-                    {% endif %}
-
-                    {% if evidence %}
-                        <div class="info-panel full">
-                            <div class="panel-title"><i class="fas fa-list-check" aria-hidden="true"></i> Evidence</div>
-                            <ul class="evidence-list">
-                                {% for item in evidence %}
-                                    <li>
-                                        <span class="stance {{ item.stance }}">{{ item.stance }}</span>
-                                        <a href="{{ item.url }}" rel="noopener noreferrer nofollow" target="_blank">{{ item.source }}</a>
-                                        {% if item.title %}<span class="panel-desc">- {{ item.title }}</span>{% endif %}
-                                    </li>
-                                {% endfor %}
-                            </ul>
-                        </div>
-                    {% endif %}
-
-                    {% if trail %}
-                        <div class="info-panel full">
-                            <div class="panel-title"><i class="fas fa-diagram-project" aria-hidden="true"></i> How the check ran</div>
-                            <ul class="trail-list">
-                                {% for step in trail %}
-                                    <li>
-                                        <span class="stage-name">{{ step.stage }}</span>
-                                        <span class="badge {{ step.status }}">{{ step.status }}</span>
-                                        <span>{{ step.detail }}</span>
-                                    </li>
-                                {% endfor %}
-                            </ul>
-                        </div>
-                    {% endif %}
+        <div class="meter-row">
+            <div class="meter-block">
+                <div class="meter-head">
+                    <span class="panel-title">{{ icon('gauge', 'icon icon-sm') }} Model confidence</span>
+                    <span class="confidence-value">{{ confidence }}%</span>
                 </div>
-
-                {% if truncated %}
-                    <div class="notice">
-                        <i class="fas fa-scissors" aria-hidden="true"></i>
-                        <span>The text was longer than the configured limit, so only the first part was analysed.</span>
-                    </div>
+                <div class="confidence-bar" role="img" aria-label="Confidence {{ confidence }} percent">
+                    <div class="confidence-fill {{ tone }}" style="width: {{ confidence }}%;"></div>
+                </div>
+            </div>
+            <div class="chip-row">
+                {% if content_type is defined and content_type %}
+                    <span class="chip">{{ icon('tag', 'icon icon-sm') }} {{ content_type|replace('_', ' ') }}{% if content_confidence is defined %} · {{ (content_confidence * 100)|round(0) }}%{% endif %}</span>
                 {% endif %}
+                {% if decision and decision.checkworthy is defined %}
+                    <span class="chip">Check-worthy: {{ decision.checkworthy }}</span>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="analysis-grid">
+            {% if clickbait %}
+                <div class="info-panel full">
+                    <div class="panel-title">{{ icon('tag', 'icon icon-sm') }} Clickbait wording</div>
+                    <p class="panel-desc">
+                        <span class="ai-tag {% if clickbait.label == 'clickbait' %}uncertain{% else %}human-written{% endif %}">{{ clickbait.label|replace('_', ' ') }}</span>
+                        Score: <strong>{{ clickbait.score }}</strong> · {{ clickbait.method }}
+                    </p>
+                    <p class="panel-desc">{{ clickbait.reason }}</p>
+                    {% if clickbait.signals %}
+                        <ul class="signal-list">
+                            {% for signal in clickbait.signals %}<li>{{ signal }}</li>{% endfor %}
+                        </ul>
+                    {% endif %}
+                    <p class="hint">This is a separate style signal. It does not change the Real/Fake verdict.</p>
+                </div>
             {% endif %}
 
-            <div class="notice">
-                <i class="fas fa-circle-info" aria-hidden="true"></i>
-                <span>Automated checks make mistakes. Treat this page as a first step and read the linked sources.</span>
-            </div>
+            {% if content_type is defined and content_type %}
+                <div class="info-panel full">
+                    <div class="panel-title">{{ icon('list-check', 'icon icon-sm') }} Content type and claims</div>
+                    <p class="panel-desc">
+                        Type: <strong>{{ content_type|replace('_', ' ') }}</strong>
+                        {% if decision and decision.signals %}
+                            <br><span class="muted">Signals: {{ decision.signals|join('; ')|replace('_', ' ') }}</span>
+                        {% endif %}
+                    </p>
+                    {% if claims %}
+                        <ul class="claim-list">
+                            {% for claim in claims %}
+                                <li>
+                                    <span class="claim-text">{{ claim.text }}</span>
+                                    <span class="claim-score">score {{ claim.score }}</span>
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    {% else %}
+                        <p class="hint">No separate factual claim was extracted for a search.</p>
+                    {% endif %}
+                </div>
+            {% endif %}
 
-            <a href="/" class="btn-link">
-                <i class="fas fa-arrow-left" aria-hidden="true"></i> Check another story
-            </a>
+            {% if ai %}
+                <div class="info-panel full ai-panel">
+                    <div class="panel-title">{{ icon('robot', 'icon icon-sm') }} AI-generated text check</div>
+                    <p class="panel-desc">
+                        <span class="ai-tag {% if ai.label == 'AI-generated' %}ai-generated{% elif ai.label == 'Human-written' %}human-written{% else %}uncertain{% endif %}">{{ ai.label }}</span>
+                        AI likelihood: <strong>{{ ai.ai_probability }}%</strong> · {{ ai.method }}
+                    </p>
+                    <p class="panel-desc">{{ ai.reason }}</p>
+                    {% if ai.ai_span_ratio is defined %}
+                        <p class="panel-desc">AI-style span coverage: <strong>{{ (ai.ai_span_ratio * 100)|round(0) }}%</strong> of sentences flagged.</p>
+                    {% endif %}
+                    {% if ai.signals %}
+                        <ul class="signal-list">
+                            {% for signal in ai.signals %}<li>{{ signal }}</li>{% endfor %}
+                        </ul>
+                    {% endif %}
+                    {% if ai.flagged_spans %}
+                        <ul class="signal-list">
+                            {% for span in ai.flagged_spans[:5] %}
+                                <li>{{ span.text }} <span class="muted">({{ span.ai_probability }}%)</span></li>
+                            {% endfor %}
+                        </ul>
+                    {% endif %}
+                    <p class="hint">This is a separate signal. It does not change the Real/Fake verdict.</p>
+                </div>
+            {% endif %}
+
+            {% if provenance is defined and provenance %}
+                <div class="info-panel full">
+                    <div class="panel-title">{{ icon('hash', 'icon icon-sm') }} Provenance and audit</div>
+                    <p class="panel-desc">
+                        Text SHA-256: <code class="hash">{{ provenance.text_sha256 or provenance.sha256 or 'n/a' }}</code>
+                    </p>
+                    {% if provenance.c2pa %}
+                        <p class="panel-desc">C2PA: {{ 'manifest found' if provenance.c2pa.found else (provenance.c2pa.reason or 'not found') }}</p>
+                    {% endif %}
+                    {% if provenance.fact_checks and provenance.fact_checks.results %}
+                        <ul class="signal-list">
+                            {% for item in provenance.fact_checks.results %}
+                                <li><strong>{{ item.rating }}</strong> — {{ item.publisher }}{% if item.review_url %} <a href="{{ item.review_url }}" rel="noopener noreferrer nofollow" target="_blank">review</a>{% endif %}</li>
+                            {% endfor %}
+                        </ul>
+                    {% endif %}
+                    {% if audit %}
+                        <div class="audit-line">
+                            <span>Audit ID: <code>{{ audit.id }}</code></span>
+                            <button type="button" class="copy-btn" data-copy="{{ audit.id }}" aria-label="Copy audit ID">{{ icon('copy', 'icon icon-sm') }} <span>Copy</span></button>
+                        </div>
+                        <p class="panel-desc">Record hash: <code class="hash">{{ audit.record_hash[:16] }}...</code>{% if audit.signature %} · signed{% endif %}</p>
+                    {% endif %}
+                </div>
+            {% endif %}
+
+            {% if evidence %}
+                <div class="info-panel full">
+                    <div class="panel-title">{{ icon('search', 'icon icon-sm') }} Evidence</div>
+                    <ul class="evidence-list">
+                        {% for item in evidence %}
+                            <li>
+                                <span class="stance {{ item.stance }}">{{ item.stance }}</span>
+                                <div class="evidence-body">
+                                    <a href="{{ item.url }}" rel="noopener noreferrer nofollow" target="_blank">{{ item.source }} {{ icon('external', 'icon icon-xs') }}</a>
+                                    {% if item.title %}<span class="evidence-title">{{ item.title }}</span>{% endif %}
+                                </div>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            {% endif %}
+
+            {% if trail %}
+                <div class="info-panel full">
+                    <div class="panel-title">{{ icon('route', 'icon icon-sm') }} How the check ran</div>
+                    <ol class="trail-list">
+                        {% for step in trail %}
+                            <li>
+                                <span class="stage-name">{{ step.stage }}</span>
+                                <span class="badge {{ step.status }}">{{ step.status }}</span>
+                                <span class="stage-detail">{{ step.detail }}</span>
+                            </li>
+                        {% endfor %}
+                    </ol>
+                </div>
+            {% endif %}
         </div>
-    </main>
 
-    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
-</body>
-</html>
+        {% if truncated %}
+            <div class="notice">
+                {{ icon('scissors', 'icon icon-sm') }}
+                <span>The text was longer than the configured limit, so only the first part was analysed.</span>
+            </div>
+        {% endif %}
+    {% endif %}
+
+    <div class="notice notice-info">
+        {{ icon('info', 'icon icon-sm') }}
+        <span>Automated checks make mistakes. Treat this page as a first step and read the linked sources.</span>
+    </div>
+
+    <a href="/" class="btn-link">
+        {{ icon('arrow-left', 'icon icon-sm') }} Check another story
+    </a>
+</div>
+{% endblock %}

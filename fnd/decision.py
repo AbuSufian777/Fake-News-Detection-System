@@ -71,28 +71,10 @@ _SATIRE_PATTERNS: tuple[tuple[re.Pattern[str], float], ...] = (
     (
         re.compile(
             r"\b(minister|ministry|government|parliament|council|police)\b.{0,70}"
-            r"\b(whatsapp|emoji|meme|selfie|peacock|unicorn|cheese|moon|naukri quota)\b",
+            r"\b(whatsapp|emoji|meme|selfie|peacock|unicorn|cheese|moon)\b",
             re.IGNORECASE,
         ),
-        0.65,
-    ),
-    (
-        re.compile(
-            r"\b(last person on earth|life'?s mission|every time you are about to|"
-            r"single eye-?roll|signed affidavit|naukri quota|recalls the moon|"
-            r"notification every time|unverified message|forwarding his last|"
-            r"fact-checking a meme|something stupid|look disappointed)\b",
-            re.IGNORECASE,
-        ),
-        0.7,
-    ),
-    (
-        re.compile(
-            r"\bman who\b.{0,90}\b(appointed|hired|chosen)\b.{0,60}"
-            r"\b(fact-check|head|chief|minister|panel|commission)\b",
-            re.IGNORECASE,
-        ),
-        0.5,
+        0.6,
     ),
     (
         re.compile(
@@ -103,16 +85,8 @@ _SATIRE_PATTERNS: tuple[tuple[re.Pattern[str], float], ...] = (
     ),
     (
         re.compile(
-            r"\b(government|parliament|court|council)\b.{0,80}"
-            r"\b(bibliography|affidavit|signed by|uncle|emoji)\b",
-            re.IGNORECASE,
-        ),
-        0.45,
-    ),
-    (
-        re.compile(
             r"\b(reportedly|presumably|allegedly)\b.{0,70}"
-            r"\b(cheese|peacock|emoji|moon|unicorn|cheese)\b",
+            r"\b(cheese|peacock|emoji|moon|unicorn)\b",
             re.IGNORECASE,
         ),
         0.4,
@@ -195,9 +169,29 @@ class SystemOneProvider(Protocol):
 
 
 class HeuristicSystemOne:
-    """Fast local rules used when no external System 1 model is configured."""
+    """Fast local rules plus an optional trained satire classifier."""
 
     name = "System 1 heuristic"
+
+    def __init__(self, classifier=None) -> None:
+        # classifier is a SatireClassifier-like object with probability(),
+        # threshold() and method. It is optional so tests and offline installs
+        # without the model still work.
+        self.classifier = classifier
+
+    def _classifier_score(self, text: str) -> tuple[float | None, float, str]:
+        if self.classifier is None:
+            return None, 0.5, ""
+        try:
+            probability = self.classifier.probability(text)
+            threshold = float(self.classifier.threshold())
+        except Exception:  # noqa: BLE001 - optional model must not break the run
+            return None, 0.5, ""
+        if probability is None:
+            return None, threshold, ""
+        return float(probability), threshold, str(
+            getattr(self.classifier, "method", "Trained satire classifier")
+        )
 
     def classify_content(self, text: str) -> ContentDecision:
         cleaned = normalize_whitespace(text)
@@ -212,7 +206,22 @@ class HeuristicSystemOne:
             match = pattern.search(cleaned)
             if match and weight > satire_score:
                 satire_score = weight
-                satire_signal = f"satire cue {index + 1}: {match.group(0)[:40]}"
+                satire_signal = f"generic satire cue {index + 1}: {match.group(0)[:40]}"
+
+        probability, threshold, model_method = self._classifier_score(cleaned)
+        if probability is not None and probability >= threshold:
+            signals = [
+                f"trained satire classifier: p={probability:.3f} "
+                f"(threshold {threshold:.2f})"
+            ]
+            if satire_score >= 0.5:
+                signals.append(satire_signal)
+            return ContentDecision(
+                "satire_parody",
+                min(0.98, max(probability, satire_score)),
+                tuple(signals),
+                model_method or "Trained satire classifier",
+            )
         if satire_score >= 0.5:
             return ContentDecision(
                 "satire_parody", min(0.95, satire_score), (satire_signal,), self.name
@@ -401,9 +410,20 @@ class SystemOneGatekeeper:
         *,
         provider: SystemOneProvider | None = None,
         nli: LocalNLI | None = None,
+        satire_classifier=None,
     ) -> None:
         self.settings = settings
-        self.heuristic = HeuristicSystemOne()
+        if satire_classifier is not None:
+            self.satire_classifier = satire_classifier
+        elif getattr(settings, "enable_satire_classifier", True):
+            from .satire import SatireClassifier  # noqa: PLC0415 - optional model
+
+            self.satire_classifier = SatireClassifier(
+                getattr(settings, "satire_model_path", "") or None
+            )
+        else:
+            self.satire_classifier = None
+        self.heuristic = HeuristicSystemOne(classifier=self.satire_classifier)
         self.provider = provider if provider is not None else build_provider(settings)
         if nli is not None:
             self.nli = nli

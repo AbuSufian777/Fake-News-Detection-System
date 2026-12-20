@@ -121,6 +121,10 @@ class Settings:
     port: int = 5000
     debug: bool = False
 
+    # Production HTTP hardening.
+    security_headers: bool = True
+    request_logging: bool = True
+
     trusted_sources: tuple[str, ...] = field(default=DEFAULT_TRUSTED_SOURCES)
     fact_checkers: tuple[str, ...] = field(default=DEFAULT_FACT_CHECKERS)
 
@@ -128,6 +132,8 @@ class Settings:
     enable_claims: bool = True
     max_claims: int = 5
     enable_decision: bool = True
+    enable_satire_classifier: bool = True
+    satire_model_path: str = ""
     decision_provider: str = "heuristic"  # heuristic | laya | kev | jev | http
     decision_endpoint: str = ""
     decision_model: str = ""
@@ -221,11 +227,15 @@ class Settings:
             host=_env_str("FND_HOST", "127.0.0.1"),
             port=_env_int("FND_PORT", 5000),
             debug=_env_bool("FND_DEBUG", False),
+            security_headers=_env_bool("FND_SECURITY_HEADERS", True),
+            request_logging=_env_bool("FND_REQUEST_LOGGING", True),
             trusted_sources=_env_list("FND_TRUSTED_SOURCES", DEFAULT_TRUSTED_SOURCES),
             fact_checkers=_env_list("FND_FACT_CHECKERS", DEFAULT_FACT_CHECKERS),
             enable_claims=_env_bool("FND_ENABLE_CLAIMS", True),
             max_claims=_env_int("FND_MAX_CLAIMS", 5, minimum=1),
             enable_decision=_env_bool("FND_ENABLE_DECISION", True),
+            enable_satire_classifier=_env_bool("FND_ENABLE_SATIRE_CLASSIFIER", True),
+            satire_model_path=_env_str("FND_SATIRE_MODEL_PATH", ""),
             decision_provider=_env_str("FND_DECISION_PROVIDER", "heuristic").lower(),
             decision_endpoint=_env_str("FND_DECISION_ENDPOINT", ""),
             decision_model=_env_str("FND_DECISION_MODEL", ""),

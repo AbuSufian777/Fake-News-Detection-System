@@ -1,0 +1,324 @@
+openapi: 3.1.0
+info:
+  title: Fake News Detector API
+  version: 0.2.0
+  description: >-
+    HTTP API for the local-first fake-news verification platform. The HTML UI and
+    JSON API share the same pipeline: System 1 gate, claim-level evidence, local
+    models, separate AI-text/clickbait signals and a verifiable audit record.
+    Set FND_API_KEYS to require the X-API-Key header. Rate limits return
+    X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset and Retry-After.
+servers:
+  - url: http://127.0.0.1:5000
+    description: Local development server
+tags:
+  - name: Predict
+  - name: Media
+  - name: Audit
+  - name: System
+security:
+  - ApiKeyAuth: []
+paths:
+  /livez:
+    get:
+      tags: [System]
+      summary: Liveness probe
+      description: Returns 200 while the HTTP process can answer requests.
+      security: []
+      responses:
+        "200":
+          description: Process is alive
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, const: alive }
+                  version: { type: string }
+  /readyz:
+    get:
+      tags: [System]
+      summary: Readiness probe
+      description: >-
+        Returns 200 when at least one Real/Fake engine (web, transformer or
+        legacy fallback) is ready. Returns 503 otherwise. With lazy loading the
+        transformer becomes ready after its first analysis or a warm-up request.
+      security: []
+      responses:
+        "200":
+          description: Ready
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Readiness"
+        "503":
+          description: Not ready
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Readiness"
+  /health:
+    get:
+      tags: [System]
+      summary: Detailed health and engine status
+      security: []
+      responses:
+        "200":
+          description: At least one engine is ready
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+        "503":
+          description: Degraded (no Real/Fake engine ready)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+  /api/predict:
+    post:
+      tags: [Predict]
+      summary: Analyse an article URL or pasted text
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                text: { type: string, description: Headline and body, at least 40 characters }
+                url: { type: string, format: uri, description: Public article URL (SSRF guards apply) }
+              anyOf:
+                - required: [text]
+                - required: [url]
+            examples:
+              text:
+                value:
+                  text: >-
+                    SHOCKING VIDEO from Mumbai floods!! A huge crocodile entered a local train
+                    at Sion station and attacked a sleeping passenger. Forward this to all groups.
+      responses:
+        "200":
+          description: Verdict and audit record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VerdictResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "413":
+          description: Input too large
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          description: Invalid input or the URL could not be read
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /predict:
+    post:
+      tags: [Predict]
+      summary: HTML form endpoint used by the web page
+      description: Accepts application/x-www-form-urlencoded or multipart form data and returns HTML.
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                news_text: { type: string }
+                news_url: { type: string }
+      responses:
+        "200":
+          description: Result page
+          content:
+            text/html:
+              schema: { type: string }
+        "422":
+          description: Invalid input (HTML)
+          content:
+            text/html:
+              schema: { type: string }
+  /api/analyze-media:
+    post:
+      tags: [Media]
+      summary: Analyse an image, video or audio file
+      description: >-
+        Send multipart/form-data with a file field named `file`, or JSON with
+        `filename`, `content_type` and base64 `data_base64`. Returns hashes,
+        metadata, C2PA, optional manipulation regions and an audit record.
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file: { type: string, format: binary }
+          application/json:
+            schema:
+              type: object
+              required: [filename, data_base64]
+              properties:
+                filename: { type: string }
+                content_type: { type: string }
+                data_base64: { type: string, format: byte }
+      responses:
+        "200":
+          description: Media report
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        "413":
+          description: File too large
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          description: Invalid payload
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "503":
+          description: Media analysis disabled
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+  /api/audit/{record_id}:
+    get:
+      tags: [Audit]
+      summary: Get an audit record and verify its hash/signature
+      parameters:
+        - name: record_id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Audit record with verification result
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  valid: { type: boolean }
+                  record: { type: object, additionalProperties: true }
+        "404":
+          description: Record not found
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+  /api/audit/{record_id}/export:
+    get:
+      tags: [Audit]
+      summary: Download an audit bundle as JSON or Markdown
+      parameters:
+        - name: record_id
+          in: path
+          required: true
+          schema: { type: string }
+        - name: format
+          in: query
+          schema:
+            type: string
+            enum: [json, md, markdown]
+            default: json
+      responses:
+        "200":
+          description: Audit bundle attachment (X-Audit-Valid header reports verification)
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+            text/markdown:
+              schema: { type: string }
+        "404":
+          description: Record not found
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+  /api/brain:
+    get:
+      tags: [System]
+      summary: Model-brain provider and tool status
+      responses:
+        "200":
+          description: Brain status
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key
+      description: Required only when FND_API_KEYS is set. Authorization Bearer is also accepted.
+  responses:
+    Unauthorized:
+      description: Missing or invalid API key
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    RateLimited:
+      description: Rate limit exceeded
+      headers:
+        Retry-After:
+          schema: { type: integer }
+        X-RateLimit-Limit:
+          schema: { type: integer }
+        X-RateLimit-Remaining:
+          schema: { type: integer }
+        X-RateLimit-Reset:
+          schema: { type: integer }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string }
+    Readiness:
+      type: object
+      properties:
+        status: { type: string, enum: [ready, not_ready] }
+        version: { type: string }
+        engines: { type: object, additionalProperties: { type: string } }
+    Health:
+      type: object
+      properties:
+        status: { type: string, enum: [ok, degraded] }
+        version: { type: string }
+        offline_mode: { type: boolean }
+        engines: { type: object, additionalProperties: { type: string } }
+        platform: { type: object, additionalProperties: true }
+    VerdictResponse:
+      type: object
+      properties:
+        label: { type: string, enum: [Real, Fake, Satire, Unknown] }
+        confidence: { type: number, minimum: 0, maximum: 100 }
+        reason: { type: string }
+        method: { type: string }
+        evidence:
+          type: array
+          items: { type: object, additionalProperties: true }
+        trail:
+          type: array
+          items: { type: object, additionalProperties: true }
+        ai_generated: { type: [object, "null"], additionalProperties: true }
+        clickbait: { type: [object, "null"], additionalProperties: true }
+        content_type: { type: string }
+        content_confidence: { type: number }
+        claims:
+          type: array
+          items: { type: object, additionalProperties: true }
+        decision: { type: [object, "null"], additionalProperties: true }
+        conflict: { type: boolean }
+        truncated: { type: boolean }
+        provenance: { type: object, additionalProperties: true }
+        audit:
+          type: object
+          additionalProperties: true

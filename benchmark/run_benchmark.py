@@ -140,12 +140,22 @@ def build_report(payload: dict) -> str:
     lines: list[str] = []
     add = lines.append
 
-    add("# Benchmark report: 50 items through the 3-stage detector")
+    counts = {
+        category: sum(1 for row in results if row["category"] == category)
+        for category in ("real", "hoax", "satire")
+    }
+    total = len(results)
+    n_real, n_hoax, n_satire = counts["real"], counts["hoax"], counts["satire"]
+    add(f"# Benchmark report: {total} items through the detector pipeline")
     add("")
     add(f"Run date: {payload['generated_at']}  ")
     add(f"Machine: {payload['environment']}  ")
-    add(f"Dataset: `{payload['dataset']}` (20 real, 20 hoaxes, 10 satire)  ")
-    add(f"Web check: {'enabled (live search)' if payload['web_enabled'] else 'disabled'}")
+    add(
+        f"Dataset: `{payload['dataset']}` "
+        f"({n_real} real, {n_hoax} hoaxes, {n_satire} satire)  "
+    )
+    add(f"Web check: {'enabled (live search)' if payload['web_enabled'] else 'disabled'}  ")
+    add(f"Runtime: {payload.get('runtime_seconds', 'n/a')} seconds")
     add("")
     add("## Scoring")
     add("")
@@ -160,14 +170,17 @@ def build_report(payload: dict) -> str:
     add("")
     add("## Summary")
     add("")
-    add("| Stage | Real hits / 20 | Hoax hits / 20 | Satire not flagged Fake / 10 | Total hits / 50 |")
+    add(
+        f"| Stage | Real hits / {n_real} | Hoax hits / {n_hoax} | "
+        f"Satire not flagged Fake / {n_satire} | Total hits / {total} |"
+    )
     add("| --- | ---: | ---: | ---: | ---: |")
     for stage in STAGES:
         row = summary[stage]
         add(
-            f"| {STAGE_NAMES[stage]} | {row['real']['hits']}/20 | "
-            f"{row['hoax']['hits']}/20 | {row['satire']['hits']}/10 | "
-            f"{row['overall']['hits']}/50 |"
+            f"| {STAGE_NAMES[stage]} | {row['real']['hits']}/{n_real} | "
+            f"{row['hoax']['hits']}/{n_hoax} | {row['satire']['hits']}/{n_satire} | "
+            f"{row['overall']['hits']}/{total} |"
         )
     add("")
     add("## Where RoBERTa was 100% confident and wrong")
@@ -189,7 +202,8 @@ def build_report(payload: dict) -> str:
     add("")
     add("RoBERTa and TF-IDF can only output `Real` or `Fake`. Satire therefore")
     add("often lands in one of those two boxes. This table shows what every stage")
-    add("said about the 10 satire items.")
+    add(f"said about the {n_satire} satire items. The full pipeline uses the System 1")
+    add("satire gate (generic cues + trained classifier) before any truth search.")
     add("")
     add("| ID | Web | RoBERTa | TF-IDF | Full pipeline |")
     add("| --- | --- | --- | --- | --- |")
@@ -238,7 +252,12 @@ def build_report(payload: dict) -> str:
     add("  It is a small model and only a fallback.")
     add("- The live web stage depends on search results on the day of the run.")
     add("  It needs internet and can get rate-limited.")
-    add("- This is a 50-item benchmark, not a scientific test. Use it to find")
+    add("- The full pipeline runs the System 1 gatekeeper (trained satire")
+    add("  classifier and generic cues), claim-level web check, RoBERTa, TF-IDF")
+    add("  fallback and a separate clickbait and AI-text signal.")
+    add("- Held-out satire evaluation is reported separately in")
+    add("  `benchmark/SATIRE.md`.")
+    add(f"- This is a {total}-item benchmark, not a scientific test. Use it to find")
     add("  failure modes, not to claim an accuracy number.")
     add("")
     return "\n".join(lines)

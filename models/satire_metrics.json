@@ -1,0 +1,56 @@
+{
+  "trained_with": "scikit-learn TfidfVectorizer(1,2 grams) + LogisticRegression",
+  "threshold_chosen_on_validation": 0.49,
+  "validation": {
+    "accuracy": 0.8466,
+    "precision": 0.824,
+    "recall": 0.8621,
+    "f1": 0.8426,
+    "tp": 1175,
+    "tn": 1248,
+    "fp": 251,
+    "fn": 188,
+    "total": 2862,
+    "threshold": 0.49
+  },
+  "curated_validation": {
+    "accuracy": 0.5,
+    "precision": 1.0,
+    "recall": 0.2,
+    "f1": 0.3333,
+    "tp": 2,
+    "tn": 6,
+    "fp": 0,
+    "fn": 8,
+    "total": 16,
+    "threshold": 0.49
+  },
+  "headline_test": {
+    "accuracy": 0.856,
+    "precision": 0.839,
+    "recall": 0.8636,
+    "f1": 0.8512,
+    "tp": 1178,
+    "tn": 1272,
+    "fp": 226,
+    "fn": 186,
+    "total": 2862,
+    "threshold": 0.49,
+    "roc_auc": 0.9327
+  },
+  "heldout_domain_test": {
+    "accuracy": 0.6667,
+    "precision": 0.8333,
+    "recall": 0.4167,
+    "f1": 0.5556,
+    "tp": 5,
+    "tn": 11,
+    "fp": 1,
+    "fn": 7,
+    "total": 24,
+    "threshold": 0.49,
+    "roc_auc": 0.8333
+  },
+  "model_path": "models/satire_model.json.gz",
+  "model_bytes": 148554
+}
