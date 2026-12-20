@@ -4,6 +4,22 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Added
+
+- Free, keyless domain reputation lookup with the open CRED-1 dataset (`fnd/reputation.py`). The report now includes the category and score for known domains; a missing domain is reported as unknown, not reliable. Settings: `FND_ENABLE_DOMAIN_REPUTATION`, `FND_DOMAIN_REPUTATION_URL`, `FND_DOMAIN_REPUTATION_FILE`.
+- Separate clickbait / sensationalism signal (`fnd/clickbait.py`): offline heuristic by default, optional local classifier with `FND_CLICKBAIT_MODEL`. Returned as `clickbait` and recorded in the audit bundle; it never changes Real/Fake.
+- Local SQLite FTS5 index for the open Data Commons ClaimReview feed (`fnd/factcheck_index.py`) with `scripts/build_factcheck_db.py`. Set `FND_FACTCHECK_INDEX` to search fact-checks offline with no API key.
+- Audit bundle export route `GET /api/audit/<id>/export` (JSON, or `?format=md` for a Markdown newsroom report) with an `X-Audit-Valid` header.
+- Hermes-inspired brain hardening: tool availability checks (`Tool.available`), schema pruning for unavailable tools, no-LLM pruning of old tool results before each model turn, and rule 7 in the system prompt that treats article text and web pages as untrusted data.
+- Free models, GPU and dataset guide (`docs/FREE_MODELS.md`), training recipes (`training/README.md`), encoder fine-tuning script (`training/finetune_encoder.py`), reference System 1 HTTP server (`training/systemone_server.py`) and Colab/Kaggle notebook (`training/colab_quickstart.ipynb`).
+- Deep review report (`docs/REVIEW.md`) with gaps, priorities, Hermes comparison and a newsroom-scale backlog.
+- Contributor onboarding: `ROADMAP.md` with good first issues and an ownership map, PR area labeler (`.github/labeler.yml`, `.github/workflows/labeler.yml`) and first-contributor welcome workflow (`.github/workflows/welcome.yml`).
+
+### Changed
+
+- `provenance.fact_check_lookup` now accepts a local ClaimReview index path and uses the index first. The brain `web_search` tool and `check_domain` tool use the local index and CRED-1 reputation too.
+- README, `.env.example`, `CONTRIBUTING.md`, `docs/PLATFORM.md` and `docs/BRAIN.md` document the new signals, routes and free training options.
+
 ### Fixed
 
 - The Gemini OpenAI-compatible base URL (`/v1beta/openai`) is kept as is. It no longer gets an extra `/v1` path.

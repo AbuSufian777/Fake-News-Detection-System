@@ -1,0 +1,52 @@
+# Path-based labels for pull requests. Used by .github/workflows/labeler.yml.
+documentation:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "docs/**"
+          - "*.md"
+          - "training/**"
+pipeline:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "fnd/detector.py"
+          - "fnd/web_check.py"
+          - "fnd/claims.py"
+          - "fnd/decision.py"
+          - "fnd/nli.py"
+          - "fnd/ai_detect.py"
+          - "fnd/clickbait.py"
+brain:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "fnd/brain/**"
+          - "fnd/agent.py"
+media:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "fnd/media.py"
+          - "fnd/provenance.py"
+          - "fnd/reputation.py"
+          - "fnd/factcheck_index.py"
+web:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "fnd/app.py"
+          - "templates/**"
+          - "static/**"
+          - "extension/**"
+benchmark:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "benchmark/**"
+tests:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "tests/**"
+ci:
+  - changed-files:
+      - any-glob-to-any-file:
+          - ".github/**"
+          - "requirements*.txt"
+          - "Dockerfile"
+          - "Makefile"
+          - "pyproject.toml"

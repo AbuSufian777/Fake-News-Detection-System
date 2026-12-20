@@ -550,16 +550,30 @@ def fact_check_lookup(
     domains=(),
     timeout: float = 6.0,
     limit: int = 5,
+    index_path: str = "",
 ) -> dict:
     """Look up existing fact-checks for a claim.
 
     The default path is free and needs no key: it searches fact-checker sites
-    with ``ddgs``. If you set ``FND_FACT_CHECK_API_KEY``, the optional Google
+    with ``ddgs``. If ``FND_FACTCHECK_INDEX`` points at a local SQLite index
+    built from the open ClaimReview feed, that index is searched first and
+    works offline. If you set ``FND_FACT_CHECK_API_KEY``, the optional Google
     Fact Check Tools API is used instead (bring your own key).
     """
     cleaned = normalize_whitespace(query)
     if not cleaned:
         return {"enabled": True, "results": [], "note": "empty query"}
+    if index_path:
+        from . import factcheck_index  # noqa: PLC0415 - optional local lookup
+
+        local = factcheck_index.search(cleaned, index_path, limit=limit)
+        if local:
+            return {
+                "enabled": True,
+                "source": "claimreview_local_index",
+                "method": "Local ClaimReview index (SQLite FTS5, offline)",
+                "results": local,
+            }
     if not api_key:
         return _fact_check_osint(cleaned, domains, limit=limit)
     try:
@@ -797,7 +811,17 @@ def provenance_report(
             report["domain"] = {"url": url, "host": host, "offline": True}
         else:
             timeout = getattr(settings, "osint_timeout", 5.0) if settings else 5.0
-            report["domain"] = domain_info(url, timeout=timeout)
+            domain = domain_info(url, timeout=timeout)
+            if settings is not None and getattr(settings, "enable_domain_reputation", False):
+                from . import reputation  # noqa: PLC0415 - optional keyless lookup
+
+                domain["reputation"] = reputation.lookup(
+                    host,
+                    url=getattr(settings, "domain_reputation_url", ""),
+                    path=getattr(settings, "domain_reputation_file", ""),
+                    timeout=timeout,
+                )
+            report["domain"] = domain
 
     offline = bool(getattr(settings, "offline", False)) if settings else False
     if text and settings is not None and not offline:
@@ -809,6 +833,7 @@ def provenance_report(
                 settings.fact_check_api_key,
                 domains=settings.fact_checkers,
                 timeout=settings.osint_timeout,
+                index_path=getattr(settings, "factcheck_index_path", ""),
             )
         if settings.enable_external_osint:
             report["references"] = reference_lookup(query, timeout=settings.osint_timeout)

@@ -25,6 +25,7 @@ from typing import Protocol
 from .agent import System2Agent, needs_escalation
 from .ai_detect import AIDetector, HeuristicAIDetector
 from .claims import Claim, extract_claims
+from .clickbait import ClickbaitDetector
 from .config import Settings
 from .decision import ContentDecision, SystemOneGatekeeper
 from .legacy import LegacyClassifier
@@ -71,6 +72,7 @@ class Verdict:
     claims: tuple[dict, ...] = ()
     decision: dict | None = None
     conflict: bool = False
+    clickbait: dict | None = None
 
     @property
     def is_error(self) -> bool:
@@ -91,6 +93,7 @@ class Verdict:
             "claims": list(self.claims),
             "decision": self.decision,
             "conflict": self.conflict,
+            "clickbait": self.clickbait,
         }
 
 
@@ -107,6 +110,7 @@ class Detector:
         ai_detector: AIDetector | None = None,
         gatekeeper: SystemOneGatekeeper | None = None,
         agent: System2Agent | None = None,
+        clickbait_detector: ClickbaitDetector | None = None,
     ) -> None:
         self.settings = settings
         self.transformer = transformer
@@ -125,6 +129,13 @@ class Detector:
             self.gatekeeper = SystemOneGatekeeper(settings)
         else:
             self.gatekeeper = None
+
+        if clickbait_detector is not None:
+            self.clickbait_detector = clickbait_detector
+        elif settings.enable_clickbait:
+            self.clickbait_detector = ClickbaitDetector.from_settings(settings)
+        else:
+            self.clickbait_detector = None
 
         if agent is not None:
             self.agent = agent
@@ -240,12 +251,14 @@ class Detector:
 
         # Runs on every input and stays separate from the Fake/Real verdict.
         ai = self._run_ai(content, trail)
+        clickbait = self._run_clickbait(content, trail)
 
         meta = {
             "content_type": content_decision.content_type if content_decision else "news_report",
             "content_confidence": content_decision.confidence if content_decision else 0.0,
             "claims": tuple(claim.to_dict() for claim in claims),
             "decision": decision_info,
+            "clickbait": clickbait,
         }
 
         if content_decision is not None and content_decision.content_type == "satire_parody":
@@ -356,6 +369,25 @@ class Detector:
             )
         )
         return result.to_dict()
+
+    def _run_clickbait(self, text: str, trail: list[TrailStep]) -> dict | None:
+        if self.clickbait_detector is None:
+            trail.append(TrailStep("clickbait", "skipped", "clickbait check disabled"))
+            return None
+        try:
+            result = self.clickbait_detector.analyze(text)
+        except Exception as exc:  # noqa: BLE001 - auxiliary stage must not break a run
+            logger.warning("Clickbait check failed: %s", exc)
+            trail.append(TrailStep("clickbait", "error", str(exc)))
+            return None
+        trail.append(
+            TrailStep(
+                "clickbait",
+                "info",
+                f"{result.get('label')} (score {result.get('score')}, {result.get('method')})",
+            )
+        )
+        return result
 
     def _run_web(self, text: str, trail: list[TrailStep]) -> Verdict | None:
         if self.web_checker is None:
@@ -514,4 +546,5 @@ class Detector:
             claims=verdict.claims,
             decision=verdict.decision,
             conflict=verdict.conflict,
+            clickbait=verdict.clickbait,
         )

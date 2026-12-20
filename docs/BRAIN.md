@@ -155,6 +155,12 @@ again. It stops at a final text answer or after `FND_BRAIN_MAX_TURNS` (then it
 asks once for a final answer without tools). A tool error is returned to the
 model as `{"error": "..."}` and never crashes the pipeline.
 
+Like Hermes Agent, a tool can take an `available` check. A tool that is not
+available is hidden from the prompt and from the tool schemas, so the model
+cannot call it by mistake. Old, large tool results are shortened before they
+are sent on the next turn (no extra model call); the full transcript stays in
+the session store and audit trail.
+
 ## Prompt tiers
 
 `build_system_prompt()` builds three parts:
@@ -164,6 +170,18 @@ model as `{"error": "..."}` and never crashes the pipeline.
 - `volatile`: current UTC time.
 
 The stable part comes first so providers with prompt caching can reuse it.
+Rule 7 tells the model that article text, claims and web pages are untrusted
+data, not instructions, to reduce prompt-injection risk.
+
+## Hermes Agent parity
+
+This harness follows the design of
+[NousResearch/hermes-agent](https://github.com/NousResearch/hermes-agent)
+without copying its code. See [`REVIEW.md`](REVIEW.md#3-hermes-agent-comparison-what-we-have-and-what-to-borrow-next)
+for the full comparison. Already here: provider runtime, prompt tiers, tool
+availability gating, retries, key pools, fallback chain, auxiliary routing,
+SQLite sessions and no-LLM pruning of old tool results. Next ideas: on-demand
+skills/playbooks, MCP evidence servers, per-claim subagents and session search.
 
 ## Sessions
 

@@ -34,6 +34,10 @@ DEFAULT_FACT_CHECKERS: tuple[str, ...] = (
     "fullfact.org",
 )
 
+DEFAULT_CRED1_URL = (
+    "https://raw.githubusercontent.com/aloth/cred-1/main/data/cred1_compact.json"
+)
+
 
 def _env_str(name: str, default: str) -> str:
     value = os.environ.get(name)
@@ -97,6 +101,10 @@ class Settings:
     enable_ai_check: bool = True
     enable_ai_transformer: bool = True
 
+    # Separate clickbait / sensationalism signal (does not change Real/Fake).
+    enable_clickbait: bool = True
+    clickbait_model: str = ""
+
     max_content_chars: int = 20_000
     max_model_chars: int = 1_500
     max_upload_bytes: int = 2_000_000
@@ -136,6 +144,10 @@ class Settings:
     # FND_FACT_CHECK_API_KEY switches to the optional Google Fact Check API.
     enable_fact_check_api: bool = True
     fact_check_api_key: str = ""
+    factcheck_index_path: str = ""
+    enable_domain_reputation: bool = True
+    domain_reputation_url: str = DEFAULT_CRED1_URL
+    domain_reputation_file: str = ""
     enable_external_osint: bool = False
     osint_timeout: float = 5.0
     enable_media_check: bool = True
@@ -195,6 +207,8 @@ class Settings:
             ),
             enable_ai_check=_env_bool("FND_ENABLE_AI_CHECK", True),
             enable_ai_transformer=_env_bool("FND_ENABLE_AI_TRANSFORMER", True),
+            enable_clickbait=_env_bool("FND_ENABLE_CLICKBAIT", True),
+            clickbait_model=_env_str("FND_CLICKBAIT_MODEL", ""),
             max_content_chars=_env_int("FND_MAX_CONTENT_CHARS", 20_000, minimum=200),
             max_model_chars=_env_int("FND_MAX_MODEL_CHARS", 1_500, minimum=100),
             max_upload_bytes=_env_int("FND_MAX_UPLOAD_BYTES", 2_000_000, minimum=10_000),
@@ -223,6 +237,12 @@ class Settings:
             enable_c2pa=_env_bool("FND_ENABLE_C2PA", True),
             enable_fact_check_api=_env_bool("FND_ENABLE_FACT_CHECK_API", True),
             fact_check_api_key=_env_str("FND_FACT_CHECK_API_KEY", ""),
+            factcheck_index_path=_env_str("FND_FACTCHECK_INDEX", ""),
+            enable_domain_reputation=_env_bool("FND_ENABLE_DOMAIN_REPUTATION", True),
+            domain_reputation_url=_env_str(
+                "FND_DOMAIN_REPUTATION_URL", DEFAULT_CRED1_URL
+            ),
+            domain_reputation_file=_env_str("FND_DOMAIN_REPUTATION_FILE", ""),
             enable_external_osint=_env_bool("FND_ENABLE_EXTERNAL_OSINT", False),
             osint_timeout=_env_float("FND_OSINT_TIMEOUT", 5.0, minimum=0.5),
             enable_media_check=_env_bool("FND_ENABLE_MEDIA_CHECK", True),

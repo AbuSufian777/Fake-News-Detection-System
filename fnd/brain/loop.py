@@ -51,6 +51,40 @@ class BrainResult:
         return payload
 
 
+def prune_tool_messages(
+    messages: list[dict[str, Any]],
+    *,
+    max_chars: int = 2000,
+    keep_last: int = 4,
+) -> list[dict[str, Any]]:
+    """Shorten old, large tool results before they are sent to the model.
+
+    This is the no-LLM first phase of context compaction used by Hermes Agent.
+    The full transcript is kept for sessions and audit; only the request copy
+    is shortened. Recent messages and the system/user messages are untouched.
+    """
+    if max_chars <= 0 or not messages:
+        return list(messages)
+    cutoff = max(0, len(messages) - max(0, keep_last))
+    pruned: list[dict[str, Any]] = []
+    for index, message in enumerate(messages):
+        if (
+            index < cutoff
+            and message.get("role") == "tool"
+            and len(str(message.get("content") or "")) > max_chars
+        ):
+            original = str(message.get("content") or "")
+            shortened = dict(message)
+            shortened["content"] = (
+                original[:max_chars]
+                + f"... [pruned {len(original) - max_chars} chars; full result kept in session]"
+            )
+            pruned.append(shortened)
+        else:
+            pruned.append(message)
+    return pruned
+
+
 class BrainAgent:
     """Run a model with tools until it gives a final answer."""
 
@@ -148,7 +182,7 @@ class BrainAgent:
             iterations += 1
             self._emit({"type": "turn", "iteration": iterations})
             try:
-                response = self.client.chat(messages, tools=schemas)
+                response = self.client.chat(prune_tool_messages(messages), tools=schemas)
             except ProviderError as exc:
                 error = str(exc)
                 stopped = "error"
@@ -212,7 +246,7 @@ class BrainAgent:
             )
             # Ask once more for a final answer without tools.
             try:
-                response = self.client.chat(messages, tools=None)
+                response = self.client.chat(prune_tool_messages(messages), tools=None)
                 provider = response.provider or provider
                 model = response.model or model
                 api_mode = response.api_mode or api_mode

@@ -25,6 +25,17 @@ class Tool:
     description: str
     parameters: dict[str, Any]
     handler: Callable[..., Any]
+    # Like Hermes Agent's check_fn: a tool that cannot run right now is not
+    # advertised to the model, so the model cannot hallucinate a call to it.
+    available: Callable[[], bool] | None = None
+
+    def is_available(self) -> bool:
+        if self.available is None:
+            return True
+        try:
+            return bool(self.available())
+        except Exception:  # noqa: BLE001 - a broken check means unavailable
+            return False
 
     def openai_schema(self) -> dict[str, Any]:
         return {
@@ -49,19 +60,28 @@ class ToolRegistry:
         self._tools[tool.name] = tool
 
     def names(self) -> list[str]:
+        return sorted(name for name, tool in self._tools.items() if tool.is_available())
+
+    def all_names(self) -> list[str]:
         return sorted(self._tools)
 
     def get(self, name: str) -> Tool | None:
         return self._tools.get(name)
 
     def schemas(self) -> list[dict[str, Any]]:
-        return [tool.openai_schema() for tool in self._tools.values()]
+        return [
+            tool.openai_schema()
+            for tool in self._tools.values()
+            if tool.is_available()
+        ]
 
     def execute(self, name: str, arguments: dict[str, Any] | None = None) -> str:
         """Run one tool and return a JSON string (never raises)."""
         tool = self._tools.get(name)
         if tool is None:
             return json.dumps({"error": f"unknown tool: {name}"})
+        if not tool.is_available():
+            return json.dumps({"error": f"tool unavailable: {name}"})
         args = arguments if isinstance(arguments, dict) else {}
         try:
             result = tool.handler(**args)
@@ -90,9 +110,15 @@ def build_default_tools(settings=None) -> ToolRegistry:
     url_timeout = float(getattr(settings, "url_timeout", 10.0) or 10.0)
     allow_private = bool(getattr(settings, "allow_private_urls", False))
 
+    index_path = getattr(settings, "factcheck_index_path", "") if settings else ""
+
     def web_search(query: str, max_results: int = 5) -> dict:
-        """Search fact-checkers and trusted outlets without a key."""
-        return provenance.fact_check_lookup(str(query), max_results=max_results)
+        """Search the local ClaimReview index, fact-checkers and trusted outlets."""
+        from ..provenance import fact_check_lookup  # noqa: PLC0415
+
+        return fact_check_lookup(
+            str(query), limit=max_results, index_path=index_path
+        )
 
     def reference_lookup(query: str) -> dict:
         """Look up background facts in free OSINT APIs (Wikipedia, Wikidata, etc.)."""
@@ -110,8 +136,20 @@ def build_default_tools(settings=None) -> ToolRegistry:
         }
 
     def check_domain(url: str) -> dict:
-        """Check who owns a domain (RDAP) and its age."""
-        return provenance.domain_info(str(url), timeout=timeout)
+        """Check who owns a domain (RDAP), its age and its CRED-1 reputation."""
+        info = provenance.domain_info(str(url), timeout=timeout)
+        try:
+            from .. import reputation  # noqa: PLC0415
+
+            info["reputation"] = reputation.lookup(
+                info.get("host", "") or str(url),
+                url=getattr(settings, "domain_reputation_url", "") if settings else "",
+                path=getattr(settings, "domain_reputation_file", "") if settings else "",
+                timeout=timeout,
+            )
+        except Exception as exc:  # noqa: BLE001 - optional lookup
+            info["reputation"] = {"checked": False, "error": str(exc)}
+        return info
 
     def extract_claim_terms(text: str) -> dict:
         """Split text into check-worthy claims."""

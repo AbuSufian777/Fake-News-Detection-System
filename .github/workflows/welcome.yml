@@ -1,0 +1,27 @@
+name: Welcome first contributors
+
+on:
+  issues:
+    types: [opened]
+  pull_request_target:
+    types: [opened]
+
+permissions:
+  issues: write
+  pull-requests: write
+
+jobs:
+  welcome:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/first-interaction@v3
+        with:
+          repo_token: ${{ secrets.GITHUB_TOKEN }}
+          issue_message: |
+            Thanks for opening your first issue! Please include the input,
+            the expected result and the actual result. Remove private text
+            before you post logs.
+          pr_message: |
+            Thanks for your first pull request! Please run `make check`
+            (lint + tests) and describe what you changed and how you checked
+            it. Read CONTRIBUTING.md if you have not yet.

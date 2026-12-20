@@ -46,6 +46,7 @@ Both screenshots come from a real run of this code: a BBC News article was scrap
 - [Tests](#tests)
 - [Limitations](#limitations)
 - [Roadmap](#roadmap)
+- [Deep review](docs/REVIEW.md) · [Free models and training](docs/FREE_MODELS.md) · [Training recipes](training/README.md)
 - [Sponsor this project](#sponsor-this-project)
 - [Contributing](#contributing)
 - [License](#license)
@@ -124,9 +125,12 @@ Every feature has a free, keyless, open-source default. Paid or hosted models ar
 | Debunk-aware web check (`fnd/web_check.py`) | Searches claims and treats a correction or debunk as contradiction instead of support | On |
 | Satire routing | Satire is labelled `Satire`, not forced into `Real` or `Fake` | On |
 | Partial AI-text scoring | Adds `ai_span_ratio` and `flagged_spans` to the separate AI-text result | On |
+| Clickbait signal (`fnd/clickbait.py`) | Separate sensationalism score for the headline and writing style; never changes Real/Fake | On (heuristic); optional local classifier |
 | Provenance (`fnd/provenance.py`) | SHA-256, EXIF/XMP, perceptual hash, C2PA, domain/TLS, keyless fact-check search, open reference lookups and Wayback | Hashes/metadata on; keyless fact-check search on; C2PA optional |
+| Domain reputation (`fnd/reputation.py`) | Free keyless CRED-1 lookup: fake, unreliable, mixed, conspiracy, satire or rumor; not listed means unknown | On (does not block checks) |
+| Local ClaimReview index (`fnd/factcheck_index.py`) | Offline SQLite FTS5 search over the open ClaimReview feed, built with `scripts/build_factcheck_db.py` | Optional file path |
 | Media analysis (`fnd/media.py`) | Image, video and audio hashes, metadata, C2PA and optional detector regions/timestamps | On; ML detector optional |
-| Audit bundles (`fnd/audit.py`) | Hash and optional HMAC signature per check, SQLite/PostgreSQL storage, JSON export, `/api/audit/<id>` | On; secret and storage optional |
+| Audit bundles (`fnd/audit.py`) | Hash and optional HMAC signature per check, SQLite/PostgreSQL storage, JSON/Markdown export, `/api/audit/<id>` and `/api/audit/<id>/export` | On; secret and storage optional |
 | API protection (`fnd/security.py`) | API keys and fixed-window rate limits, memory or Redis | Open by default |
 | System 2 escalation (`fnd/agent.py`) | Second opinion only when confidence is uncertain or sources conflict | Off |
 | Model brain (`fnd/brain/`) | Connects to any local open-weight model (Ollama, vLLM, llama.cpp, LM Studio) or any hosted provider through your own API key. Adds tool calling, retries, key pools, fallback chain, sessions and a CLI. See [`docs/BRAIN.md`](docs/BRAIN.md) | Local Ollama default when the agent is on |
@@ -143,6 +147,12 @@ export FND_AUDIT_SECRET="long-random-string"    # sign audit bundles
 export FND_AUDIT_SQLITE_PATH="./data/audits.db"
 # Free keyless fact-check search is on by default. Optional BYOK:
 # export FND_FACT_CHECK_API_KEY="..."           # Google Fact Check Tools API
+# Free offline ClaimReview index (build it once with scripts/build_factcheck_db.py):
+# export FND_FACTCHECK_INDEX="./data/factcheck.db"
+# Free keyless domain reputation (CRED-1) is on by default; set false to skip:
+# export FND_ENABLE_DOMAIN_REPUTATION=true
+# Optional local clickbait classifier (heuristic is the default):
+# export FND_CLICKBAIT_MODEL="ENTUM-AI/distilbert-clickbait-classifier"
 # export FND_REDIS_URL=redis://127.0.0.1:6379/0
 # export FND_DATABASE_URL=postgresql://fnd:fnd@127.0.0.1:5432/fnd
 # export FND_DECISION_PROVIDER=kev              # local open-source Laya/Kev
@@ -316,6 +326,10 @@ Every setting is an environment variable with a safe default. Copy `.env.example
 | `FND_ENABLE_PROVENANCE` | `true` | Hashes, metadata, domain and source provenance |
 | `FND_ENABLE_C2PA` | `true` | Inspect C2PA manifests when `c2pa-python` is installed |
 | `FND_FACT_CHECK_API_KEY` | empty | Optional BYOK Google Fact Check Tools API key; empty uses the free keyless search |
+| `FND_FACTCHECK_INDEX` | empty | SQLite index built from the open ClaimReview feed for offline fact-check search |
+| `FND_ENABLE_DOMAIN_REPUTATION` | `true` | Free keyless CRED-1 domain reputation lookup |
+| `FND_DOMAIN_REPUTATION_URL` / `FND_DOMAIN_REPUTATION_FILE` | CRED-1 raw URL / empty | Remote URL or downloaded local copy of `cred1_compact.json` |
+| `FND_ENABLE_CLICKBAIT` / `FND_CLICKBAIT_MODEL` | `true` / empty | Separate clickbait signal; heuristic by default, optional local classifier |
 | `FND_ENABLE_EXTERNAL_OSINT` | `false` | OpenAlex, Crossref and Wikidata lookups |
 | `FND_ENABLE_MEDIA_CHECK` | `true` | Media upload route and analysis |
 | `FND_MEDIA_IMAGE_MODEL` | empty | Optional Hugging Face image classifier |
@@ -379,7 +393,7 @@ This sample comes from a real offline run (`FND_OFFLINE=true`, `FND_ENABLE_WEB_C
 
 Send `{"url": "https://..."}` instead of `text` to analyse a page.
 
-The response also includes `content_type`, `claims`, `decision`, `conflict`, `provenance` and the signed `audit` bundle. `ai_generated` now also has `ai_span_ratio` and `flagged_spans`. Use `POST /api/analyze-media` for image, video or audio files, and `GET /api/audit/<id>` to fetch a stored bundle. Full details: [`docs/PLATFORM.md`](docs/PLATFORM.md).
+The response also includes `content_type`, `claims`, `decision`, `conflict`, `clickbait`, `provenance` and the signed `audit` bundle. `ai_generated` now also has `ai_span_ratio` and `flagged_spans`. Use `POST /api/analyze-media` for image, video or audio files. Use `GET /api/audit/<id>` to fetch a stored bundle, and `GET /api/audit/<id>/export` (or `?format=md`) to download the audit as JSON or a newsroom Markdown report. Full details: [`docs/PLATFORM.md`](docs/PLATFORM.md).
 
 With `FND_API_KEYS` set, `/api/*` requires `X-API-Key: <key>` or `Authorization: Bearer <key>`. Rate-limited responses return `429` with `X-RateLimit-*` and `Retry-After` headers.
 
@@ -488,9 +502,9 @@ pytest --cov=fnd    # coverage
 Be honest about what this tool cannot do:
 
 - **Domain, not truth.** The model was trained on one English dataset (`clmentbisaillon/fake-and-real-news-dataset`). It picks up style, not facts, and its accuracy on that dataset does not carry over to new domains, other languages or satire.
-- **Stance detection is still a heuristic by default.** Claim-level search and debunk cues reduce false support, but they are not a trained NLI model. Connect Laya, Kev, Jev or another provider for better stance accuracy, and read the evidence links.
+- **Stance detection is still a heuristic by default.** Claim-level search and debunk cues reduce false support, but they are not a trained NLI model. Turn on the free local NLI model (`FND_ENABLE_NLI=true`), connect Laya, Kev, Jev or another provider, and read the evidence links.
 - **Search quality is limited** by the search backend, rate limits and the wording of each claim query.
-- **Provenance is optional and partial.** C2PA needs `c2pa-python`; domain age needs `python-whois`. Fact-check search is free and keyless by default; a Google Fact Check key is optional BYOK. A missing C2PA manifest is common and is not proof of manipulation.
+- **Provenance is optional and partial.** C2PA needs `c2pa-python`; domain age needs `python-whois`. Fact-check search is free and keyless by default; a Google Fact Check key is optional BYOK. Domain reputation comes from the free CRED-1 negative-signal list: a domain that is not listed is unknown, not proven reliable. The open ClaimReview feed is about 200 MB, so live search uses `ddgs` unless you build the local index. A missing C2PA manifest is common and is not proof of manipulation.
 - **Media ML detection is not bundled.** The app ships deterministic hashes, metadata and C2PA. Configure a local image model or a remote detector for deepfake scores, regions and timestamps. Video and audio models are not included.
 - **System 2 agent is optional.** It runs on the model brain: a local open-weight model through Ollama by default when enabled, or a hosted provider with your own key. It is off by default, can be wrong, and should not be treated as a source of truth. See [`docs/BRAIN.md`](docs/BRAIN.md).
 - **Audit bundles are only tamper-evident with a secret.** Without `FND_AUDIT_SECRET`, anyone can recompute the hash. Keep the secret on the server.
@@ -503,29 +517,26 @@ Be honest about what this tool cannot do:
 
 ## Roadmap
 
-Ideas that would help most, roughly in order:
+See [ROADMAP.md](ROADMAP.md) for the full plan, the ownership map and a list of good first issues. The next priorities are:
 
-- [x] Separate AI-generated text check with a classifier and an offline heuristic fallback
-- [x] 50-item public benchmark with a report of misses and confident errors
-- [x] Claim extraction and claim-level search queries
-- [x] Debunk-aware evidence stance and satire routing via System 1 gatekeeper
-- [x] Partial AI-text span coverage (`ai_span_ratio`, `flagged_spans`)
-- [x] Provenance hashes, metadata, C2PA hook, domain/TLS and fact-check lookup
-- [x] Media upload with deterministic provenance and optional detector output
-- [x] Signed audit bundles, SQLite/PostgreSQL storage and `/api/audit/<id>`
-- [x] API keys, rate limiting and shared Redis cache
-- [x] Manifest V3 browser extension scaffold and generic webhook (Slack compatible)
-- [ ] Grow the AI-text benchmark with real human/AI pairs and Indian-language examples
+- [ ] Rerun the benchmark after claim-level verification and add a held-out split
+- [ ] Train a satire classifier instead of benchmark-specific regex cues
 - [ ] Cross-encoder/NLI re-ranking of search evidence (connect DeBERTa or a System 1 provider)
-- [ ] Built-in video/audio deepfake models and reverse-image search
-- [ ] More languages (mDeBERTa or XLM-R) and a language detector
-- [ ] Show the strongest tokens that moved the TF-IDF decision, as an explanation
+- [ ] Audio/video deepfake wrappers and a self-hosted reverse-image hash index
+- [ ] Language detection and multilingual models (mDeBERTa or XLM-R)
+- [ ] Batch API, durable webhook retries and a Slack/Mattermost slash command
+
+## Deep review, free models and training
+
+- [Deep review: gaps, priorities and newsroom scale](docs/REVIEW.md)
+- [Free models, free GPUs, datasets and licenses](docs/FREE_MODELS.md)
+- [Training and fine-tuning recipes](training/README.md) (no subscription or own GPU needed)
 
 ## Contributing
 
 Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first. For a security problem, follow [SECURITY.md](SECURITY.md) and do not open a public issue. Need help first? Read [SUPPORT.md](SUPPORT.md).
 
-You can start in GitHub Codespaces with the badge at the top. The dev container installs the test dependencies and forwards port 5000. Locally, run `make check` to run lint and tests together, or `make hooks` to install the optional pre-commit hook. Maintainers publish releases with the **Release** workflow (`.github/workflows/release.yml`) by tag `v*` or by manual run.
+Good first issues are listed in [ROADMAP.md](ROADMAP.md#good-first-issues-small-scoped-no-gpu-needed). Pull requests get automatic area labels, and first-time contributors get a short welcome message. You can start in GitHub Codespaces with the badge at the top. The dev container installs the test dependencies and forwards port 5000. Locally, run `make check` to run lint and tests together, or `make hooks` to install the optional pre-commit hook. Maintainers publish releases with the **Release** workflow (`.github/workflows/release.yml`) by tag `v*` or by manual run.
 
 ## Sponsor this project
 

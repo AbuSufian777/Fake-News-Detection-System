@@ -105,6 +105,7 @@ def build_audit_record(
             "truncated": verdict.get("truncated", False),
             "ai_generated": verdict.get("ai_generated"),
             "content_type": verdict.get("content_type"),
+            "clickbait": verdict.get("clickbait"),
         },
         "provenance": provenance or {},
         "media": media,
@@ -200,6 +201,104 @@ class AuditStore:
             except json.JSONDecodeError:
                 continue
         return records
+
+
+def render_markdown(record: dict, *, valid: bool | None = None) -> str:
+    """Render an audit bundle as a short newsroom-ready Markdown report."""
+    verdict = record.get("verdict") or {}
+    provenance = record.get("provenance") or {}
+    lines = [
+        "# Verification report",
+        "",
+        f"- Audit ID: `{record.get('id', '')}`",
+        f"- Created: {record.get('created_at', '')}",
+        f"- App version: {record.get('app_version', '')}",
+    ]
+    if valid is not None:
+        lines.append(f"- Signature check: {'valid' if valid else 'INVALID'}")
+    lines.extend(
+        [
+            "",
+            "## Verdict",
+            "",
+            f"- Label: **{verdict.get('label', '')}**",
+            f"- Confidence: {verdict.get('confidence', '')}%",
+            f"- Method: {verdict.get('method', '')}",
+            f"- Reason: {verdict.get('reason', '')}",
+        ]
+    )
+    ai = verdict.get("ai_generated")
+    if isinstance(ai, dict):
+        lines.append(
+            f"- AI-text check: {ai.get('label', '')} "
+            f"({ai.get('ai_probability', '')}% likelihood, separate from Real/Fake)"
+        )
+    clickbait = verdict.get("clickbait")
+    if isinstance(clickbait, dict):
+        lines.append(
+            f"- Clickbait signal: {clickbait.get('label', '')} "
+            f"(score {clickbait.get('score', '')})"
+        )
+    claims = record.get("claims") or []
+    if claims:
+        lines.extend(["", "## Claims checked", ""])
+        for claim in claims:
+            lines.append(f"- {claim.get('text', '')}")
+    evidence = verdict.get("evidence") or []
+    if evidence:
+        lines.extend(["", "## Evidence", ""])
+        for item in evidence:
+            lines.append(
+                f"- [{item.get('stance', '')}] {item.get('source', '')}: "
+                f"{item.get('title', '')} {item.get('url', '')}"
+            )
+    facts = (provenance.get("fact_checks") or {}).get("results") or []
+    if facts:
+        lines.extend(["", "## Fact-check matches", ""])
+        for item in facts:
+            lines.append(
+                f"- {item.get('rating', '') or 'no rating'} | "
+                f"{item.get('publisher', '')} | {item.get('review_url', '')}"
+            )
+    domain = provenance.get("domain") or {}
+    if domain.get("host"):
+        reputation = domain.get("reputation") or {}
+        lines.extend(
+            [
+                "",
+                "## Source domain",
+                "",
+                f"- Host: {domain.get('host', '')}",
+            ]
+        )
+        if reputation.get("known"):
+            lines.append(
+                f"- Reputation: {reputation.get('category', '')} "
+                f"(score {reputation.get('score', '')}, CRED-1)"
+            )
+        elif reputation.get("checked"):
+            lines.append("- Reputation: not in the CRED-1 list (unknown, not proven reliable)")
+    trail = verdict.get("trail") or []
+    if trail:
+        lines.extend(["", "## Stage trail", ""])
+        for step in trail:
+            lines.append(
+                f"- {step.get('stage', '')} [{step.get('status', '')}]: "
+                f"{step.get('detail', '')}"
+            )
+    lines.extend(
+        [
+            "",
+            "---",
+            "",
+            f"Record hash: `{record.get('record_hash', '')}`",
+            f"Signature: `{record.get('signature', '') or '(none)'}`",
+            "",
+            "Treat this report as a hint for a human reviewer, not a final truth verdict.",
+            "",
+        ]
+    )
+    return "\n".join(lines)
 
 
 def export_audit_file(record: dict, directory: str) -> str:

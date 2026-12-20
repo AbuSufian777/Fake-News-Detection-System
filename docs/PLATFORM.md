@@ -8,7 +8,9 @@ This guide covers the platform layer. The default install is free, open source a
 
 | Need | Free open-source default (no key) | Optional BYOK / paid path |
 | --- | --- | --- |
-| Fact-check lookup | Keyless search of fact-checker sites with `ddgs` (`fnd/provenance.py`) | `FND_FACT_CHECK_API_KEY` (Google Fact Check Tools API) |
+| Fact-check lookup | Keyless search of fact-checker sites with `ddgs` (`fnd/provenance.py`), plus an optional offline index of the open ClaimReview feed (`fnd/factcheck_index.py`) | `FND_FACT_CHECK_API_KEY` (Google Fact Check Tools API) |
+| Domain reputation | CRED-1 compact list (`fnd/reputation.py`, CC BY 4.0, keyless) | None needed |
+| Clickbait / sensationalism | Local heuristic, optional local Hugging Face classifier | None needed |
 | Science / reference context | OpenAlex, Crossref, Wikidata, Wikipedia and GDELT APIs | None needed |
 | Archived page history | Internet Archive Wayback Machine API | None needed |
 | System 1 content/stance gatekeeper | Local rule-based heuristic (`HeuristicSystemOne`) or local NLI (`cross-encoder/nli-deberta-v3-xsmall`) | Local open-source Laya/Kev, or hosted Jev/any HTTP endpoint |
@@ -28,9 +30,12 @@ This guide covers the platform layer. The default install is free, open source a
 | System 1 gatekeeper | `fnd/decision.py`, `fnd/nli.py` | Content type (news, satire, opinion, rumour, press release), check-worthiness and evidence stance |
 | Claim-level web check | `fnd/web_check.py` | Searches top claims with `ddgs`; debunks count as contradiction, not support |
 | Partial AI-text scoring | `fnd/ai_detect.py` | Adds `ai_span_ratio` and `flagged_spans` for sentence windows |
+| Clickbait signal | `fnd/clickbait.py` | Separate headline/style score; never changes Real/Fake |
 | Provenance / OSINT | `fnd/provenance.py` | SHA-256, EXIF/XMP, perceptual hash, C2PA, domain/TLS/WHOIS, keyless fact-check search, open reference lookups, Wayback |
+| Domain reputation | `fnd/reputation.py` | CRED-1 category and score for known domains; unknown is not reliable |
+| Local ClaimReview index | `fnd/factcheck_index.py` | Offline SQLite FTS5 search over the open ClaimReview feed |
 | Media analysis | `fnd/media.py` | Image, video and audio hashes, metadata, C2PA and optional open-source detector |
-| Audit bundles | `fnd/audit.py` | Hash, optional HMAC signature, SQLite or PostgreSQL storage, JSON export |
+| Audit bundles | `fnd/audit.py` | Hash, optional HMAC signature, SQLite or PostgreSQL storage, JSON and Markdown export |
 | API protection | `fnd/security.py` | API keys and rate limiting, memory or Redis |
 | Browser extension | `extension/` | Manifest V3 popup that sends the current page text to `/api/predict` |
 
@@ -58,6 +63,55 @@ export FND_FACT_CHECK_API_KEY="your-key"
 ```
 
 You can change the fact-checker domains with `FND_FACT_CHECKERS` (comma separated).
+
+### Offline ClaimReview index (free, keyless)
+
+The [Data Commons fact-check feed](https://datacommons.org/factcheck/download)
+is a free CC BY 4.0 stream of schema.org `ClaimReview` items. It is about
+200 MB, so the app never downloads it during a normal check. Build a local
+SQLite FTS5 index once:
+
+```bash
+python scripts/build_factcheck_db.py --download --db data/factcheck.db
+# or from a downloaded file:
+# python scripts/build_factcheck_db.py --feed data/claimreview.json --db data/factcheck.db
+export FND_FACTCHECK_INDEX=./data/factcheck.db
+```
+
+When the index has a match, `fact_checks.source` is
+`claimreview_local_index` and no network call is made. If there is no match,
+the normal keyless `ddgs` search runs. Install `ijson` if you want lower
+memory use while building the index. Attribution: Data Commons ClaimReview
+feed, CC BY 4.0.
+
+## Clickbait and sensationalism signal (separate, free)
+
+`fnd/clickbait.py` scores the headline and first line for clickbait phrases,
+all-caps words, exclamation marks and question style. The result is returned
+as the top-level `clickbait` object (`label`, `score`, `signals`, `method`,
+`reason`). It is recorded in the audit bundle and never changes the Real/Fake
+label. The default is the offline heuristic. To use a local Hugging Face
+text-classification model:
+
+```bash
+export FND_CLICKBAIT_MODEL="ENTUM-AI/distilbert-clickbait-classifier"
+```
+
+If the model cannot load, the heuristic runs.
+
+## Domain reputation with CRED-1 (free, keyless)
+
+`fnd/reputation.py` looks up the host in the open
+[CRED-1 compact list](https://github.com/aloth/cred-1) (CC BY 4.0, about
+170 KB) and adds `domain.reputation` to the provenance report. It reports the
+category (`fake`, `unreliable`, `mixed`, `conspiracy`, `satire`, `rumor`) and
+credibility score. It is cached in memory for a day.
+
+**Important:** CRED-1 is a negative-signal list. A domain that is not listed
+is unknown, not proven reliable. The lookup is on by default and never blocks
+a check if the network is down. Turn it off with
+`FND_ENABLE_DOMAIN_REPUTATION=false`. For offline use, download
+`cred1_compact.json` and set `FND_DOMAIN_REPUTATION_FILE=./data/cred1_compact.json`.
 
 ## Free local NLI stance model (optional)
 
@@ -332,6 +386,18 @@ Read [`extension/README.md`](../extension/README.md). Short version:
 
 ## New API endpoints
 
+### `GET /api/audit/<id>/export`
+
+Download a stored audit bundle with `Content-Disposition: attachment` and an
+`X-Audit-Valid: true|false` header. Add `?format=md` for a Markdown newsroom
+report with the verdict, claims, evidence, fact-check matches, source
+reputation and stage trail:
+
+```bash
+curl -s -H "X-API-Key: $FND_API_KEY" \
+  "http://127.0.0.1:5000/api/audit/<id>/export?format=md" -o audit.md
+```
+
 ### `POST /api/analyze-media`
 
 Multipart form with field `file`:
@@ -385,9 +451,9 @@ This table lists the main open-source tools found in the current research. "Done
 | Claim extraction and search per claim | Done | `fnd/claims.py` + `ddgs` |
 | Debunk-aware stance with local model | Done (optional) | `cross-encoder/nli-deberta-v3-xsmall`; DeBERTa-v3 FEVER/NLI models (MIT) |
 | Keyless fact-check lookup | Done | `ddgs` search on fact-checker sites |
-| ClaimReview open feed | Next | Data Commons live feed `https://storage.googleapis.com/datacommons-feeds/factcheck/latest/data.json` (CC BY 4.0, no key) |
+| ClaimReview open feed | Done (offline index) | Data Commons feed built with `scripts/build_factcheck_db.py` (CC BY 4.0, no key) |
 | Open OSINT APIs | Done | GDELT, Wayback/CDX, OpenAlex, Crossref, Wikidata, Wikipedia, RDAP |
-| Domain reputation list | Next | Iffy.news Index (free CSV/JSON), CRED-1 (CC BY 4.0), OpenSources (LGPL-3.0, old) |
+| Domain reputation list | Done (CRED-1) | CRED-1 compact list (`fnd/reputation.py`, CC BY 4.0); Iffy.news Index is a possible extra source |
 | Image AI detector | Done via generic model setting | `OwensLab/commfor-model-384` (MIT, 21.8M), `abacusai/Smaug-AI-Image-Detector` (Apache-2.0, 439M) |
 | Audio deepfake detector | Next | AASIST / AASIST-L (`clovaai/aasist`, MIT, very small) |
 | Video deepfake detector | Next | DeepfakeBench detectors (CC BY-NC 4.0, research only); AIGVDBench/GenVidBench are benchmarks |
@@ -397,7 +463,7 @@ This table lists the main open-source tools found in the current research. "Done
 | Local System 1 model | Optional via HTTP | Laya (Apache-2.0), Kev (Apache-2.0), SemIf scoring harness (MIT code) |
 | Local System 2 model | Done | Ollama + Qwen3 (Apache-2.0) or Phi-4-mini (MIT) |
 | Multilingual stance | Next | `MoritzLaurer/mDeBERTa-v3-base-mnli-xnli` (MIT), `BAAI/bge-m3` zero-shot (MIT) |
-| Clickbait/style flag | Next | `ENTUM-AI/roberta-clickbait-classifier` (Apache-2.0), `caush/Clickbait1` (MIT) |
+| Clickbait/style flag | Done (heuristic + optional model) | `fnd/clickbait.py`; optional `ENTUM-AI/distilbert-clickbait-classifier` (Apache-2.0) |
 | Open fake-news datasets | Reference | X-FACT (MIT), FEVER (CC BY-SA 3.0), AVeriTeC (CC BY-NC 4.0) |
 | AI-text detectors | Done (separate flag) | Local classifier + heuristic; GLTR, Binoculars, Fast-DetectGPT are research tools |
 
@@ -408,7 +474,9 @@ Datasets and checkpoints have their own licenses. Check them before commercial u
 ## Known limits
 
 - **No built-in Laya/Kev/Jev model files.** Use the local open-source servers with the HTTP contract above.
-- **No production video/audio deepfake model.** Self-host an open model behind the detector contract.
+- **No production video/audio deepfake model.** Self-host an open model behind the detector contract (see `training/README.md` and `docs/FREE_MODELS.md`).
+- **Domain reputation is a negative-signal list.** A missing domain means unknown, not reliable.
+- **The ClaimReview index is a snapshot.** Rebuild it with `scripts/build_factcheck_db.py` to pick up new fact-checks; live search remains the default when no index is set.
 - **System 1 is still a model (or a heuristic).** It removes format errors, not factual mistakes. Calibrate and test on your own data.
 - **Benchmark needs a fresh run.** `benchmark/REPORT.md` was produced before claim-level verification and satire routing. Rerun `python benchmark/run_benchmark.py` after release to publish fair new numbers.
 - **The browser extension is a scaffold.** Load it unpacked; it is not on the Chrome Web Store.

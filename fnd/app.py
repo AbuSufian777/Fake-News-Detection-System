@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 import os
 from pathlib import Path
 
-from flask import Flask, g, jsonify, render_template, request
+from flask import Flask, Response, g, jsonify, render_template, request
 
 from . import __version__, audit, media, provenance, security, webhooks
 from .config import Settings
@@ -169,6 +170,30 @@ def create_app(
             return jsonify({"error": "audit record not found"}), 404
         valid = audit.verify_audit(record, settings.audit_secret)
         return jsonify({"valid": valid, "record": record}), 200
+
+    @app.get("/api/audit/<record_id>/export")
+    def api_audit_export(record_id: str):
+        record = audit_store.get(record_id)
+        if record is None:
+            return jsonify({"error": "audit record not found"}), 404
+        valid = audit.verify_audit(record, settings.audit_secret)
+        safe_id = "".join(
+            ch for ch in str(record.get("id", record_id)) if ch.isalnum() or ch in "-_"
+        )
+        headers = {"X-Audit-Valid": "true" if valid else "false"}
+        if request.args.get("format", "").lower() in {"md", "markdown"}:
+            headers["Content-Disposition"] = f'attachment; filename="audit-{safe_id or record_id}.md"'
+            return Response(
+                audit.render_markdown(record, valid=valid),
+                mimetype="text/markdown",
+                headers=headers,
+            )
+        headers["Content-Disposition"] = f'attachment; filename="audit-{safe_id or record_id}.json"'
+        return Response(
+            json.dumps(record, indent=2, ensure_ascii=False),
+            mimetype="application/json",
+            headers=headers,
+        )
 
     @app.errorhandler(404)
     def not_found(_error):
