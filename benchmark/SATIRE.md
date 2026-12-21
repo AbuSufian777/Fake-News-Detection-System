@@ -5,17 +5,17 @@ These 24 items were written for this repository and are **not** used in training
 or threshold selection.
 The classifier is trained on the open CC BY 4.0 News Headlines Dataset for
 Sarcasm Detection (The Onion vs HuffPost) plus
-68 curated training examples in `data/satire_train_extra.jsonl`.
+285 curated training examples in `data/satire_train_extra.jsonl`.
 
-Decision threshold: **0.490**.
+Decision threshold: **0.510**.
 
 ## Summary
 
 | Variant | Accuracy | Precision | Recall | F1 | TP | TN | FP | FN |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | Generic heuristic only | 0.500 | 0.000 | 0.000 | 0.000 | 0 | 12 | 0 | 12 |
-| Trained classifier only | 0.667 | 0.833 | 0.417 | 0.556 | 5 | 11 | 1 | 7 |
-| Combined gate (heuristic + classifier) | 0.667 | 0.833 | 0.417 | 0.556 | 5 | 11 | 1 | 7 |
+| Trained classifier only | 0.958 | 1.000 | 0.917 | 0.957 | 11 | 12 | 0 | 1 |
+| Combined gate (heuristic + classifier) | 0.958 | 1.000 | 0.917 | 0.957 | 11 | 12 | 0 | 1 |
 
 Positive class = satire. Precision is the share of items flagged as satire
 that really are satire. Recall is the share of satire items that were caught.
@@ -26,30 +26,30 @@ real story, while a missed satire still goes through the normal check.
 
 | ID | Kind | Expected | Heuristic | Classifier P(satire) | Classifier | Combined |
 | --- | --- | --- | --- | ---: | --- | --- |
-| HS01 | satire | Satire | - | 0.826 | satire | satire |
-| HS02 | satire | Satire | - | 0.196 | - | - |
-| HS03 | satire | Satire | - | 0.729 | satire | satire |
-| HS04 | satire | Satire | - | 0.356 | - | - |
-| HS05 | satire | Satire | - | 0.251 | - | - |
-| HS06 | satire | Satire | - | 0.037 | - | - |
-| HS07 | satire | Satire | - | 0.544 | satire | satire |
-| HS08 | satire | Satire | - | 0.834 | satire | satire |
-| HS09 | satire | Satire | - | 0.484 | - | - |
-| HS10 | satire | Satire | - | 0.546 | satire | satire |
-| HS11 | satire | Satire | - | 0.414 | - | - |
-| HS12 | satire | Satire | - | 0.390 | - | - |
-| HN01 | news | Not satire | - | 0.141 | - | - |
-| HN02 | news | Not satire | - | 0.589 | satire | satire |
-| HN03 | news | Not satire | - | 0.023 | - | - |
-| HN04 | news | Not satire | - | 0.025 | - | - |
-| HN05 | news | Not satire | - | 0.257 | - | - |
-| HN06 | news | Not satire | - | 0.059 | - | - |
-| HN07 | hoax | Not satire | - | 0.051 | - | - |
-| HN08 | hoax | Not satire | - | 0.016 | - | - |
-| HN09 | hoax | Not satire | - | 0.281 | - | - |
-| HN10 | hoax | Not satire | - | 0.336 | - | - |
-| HN11 | hoax | Not satire | - | 0.023 | - | - |
-| HN12 | hoax | Not satire | - | 0.274 | - | - |
+| HS01 | satire | Satire | - | 0.946 | satire | satire |
+| HS02 | satire | Satire | - | 0.868 | satire | satire |
+| HS03 | satire | Satire | - | 0.984 | satire | satire |
+| HS04 | satire | Satire | - | 0.936 | satire | satire |
+| HS05 | satire | Satire | - | 0.649 | satire | satire |
+| HS06 | satire | Satire | - | 0.773 | satire | satire |
+| HS07 | satire | Satire | - | 0.423 | - | - |
+| HS08 | satire | Satire | - | 0.904 | satire | satire |
+| HS09 | satire | Satire | - | 0.856 | satire | satire |
+| HS10 | satire | Satire | - | 0.785 | satire | satire |
+| HS11 | satire | Satire | - | 0.769 | satire | satire |
+| HS12 | satire | Satire | - | 0.682 | satire | satire |
+| HN01 | news | Not satire | - | 0.025 | - | - |
+| HN02 | news | Not satire | - | 0.139 | - | - |
+| HN03 | news | Not satire | - | 0.005 | - | - |
+| HN04 | news | Not satire | - | 0.003 | - | - |
+| HN05 | news | Not satire | - | 0.063 | - | - |
+| HN06 | news | Not satire | - | 0.025 | - | - |
+| HN07 | hoax | Not satire | - | 0.181 | - | - |
+| HN08 | hoax | Not satire | - | 0.004 | - | - |
+| HN09 | hoax | Not satire | - | 0.142 | - | - |
+| HN10 | hoax | Not satire | - | 0.298 | - | - |
+| HN11 | hoax | Not satire | - | 0.034 | - | - |
+| HN12 | hoax | Not satire | - | 0.371 | - | - |
 
 ## Limits
 

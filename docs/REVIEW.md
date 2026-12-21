@@ -52,18 +52,20 @@ repo already does well from what is still missing.
 3. **Satire tuning risk is reduced, not gone.** The specific benchmark idioms
    were removed from the generic cue list, and a trained TF-IDF logistic
    regression classifier now handles satire (`fnd/satire.py`). It is trained
-   on open Onion/HuffPost headlines plus 68 curated examples. Held-out recall
-   is modest (see `benchmark/SATIRE.md`) because the threshold favours
-   precision: in the 50-item benchmark, one serious news item (R09) is still
-   flagged as satire. More in-domain training data and a multilingual model
-   are needed.
+   on open Onion/HuffPost headlines plus 285 curated examples. On the frozen
+   held-out set it now reaches 0.958 accuracy, 1.000 precision, 0.917 recall
+   and 0.957 F1 with 0 false positives (11 of 12 satire caught). The real
+   benchmark item R09 is no longer flagged as satire (score 0.33) and no real
+   benchmark item is flagged by the gate. More in-domain training data and a
+   multilingual model are still needed for other domains.
 4. **Held-out split added.** `benchmark/heldout.jsonl` (24 items: 12 satire,
    6 news-style, 6 hoax-style) is not used in training and is evaluated in
    `benchmark/SATIRE.md`. It is still small; grow it with independent
    contributors and keep it frozen.
 5. **No calibration.** Confidence numbers are raw model scores or fixed
    formula outputs. Add a reliability diagram / expected calibration error on
-   the benchmark before showing percentages to journalists.
+   the benchmark before showing percentages to journalists. The full model
+   choice, pairing and training roadmap is in `docs/MODELS.md`.
 
 ### 2.2 Detection coverage
 
@@ -179,6 +181,10 @@ Full details and links are in [`FREE_MODELS.md`](FREE_MODELS.md) and
 - **Datasets:** FEVER, LIAR, ISOT, M4, RAID, CommunityForensics and the
   ClaimReview feed. Check licenses; avoid non-commercial weights if you need
   commercial use.
+- **Model list and pairing:** `docs/MODELS.md` gives the free default, free
+  upgrade and ideal option for every role (verdict, NLI, satire, clickbait,
+  AI-text, System 1, System 2, judge, media), with training phases and
+  model-card requirements.
 - **Retired:** GitHub Models (July 2026), Mistral free API without billing,
   Together free tier, HF free inference credits, SageMaker Studio Lab.
 

@@ -36,6 +36,7 @@ use your own key.
 - [Satire classifier](#satire-classifier)
 - [Configuration](#configuration)
 - [Model brain and optional systems](#model-brain-and-optional-systems)
+- [Model choices and training roadmap](#model-choices-and-training-roadmap)
 - [Training](#training)
 - [Project layout](#project-layout)
 - [Tests and checks](#tests-and-checks)
@@ -258,7 +259,8 @@ What this run shows:
 - **The full pipeline scored 36/50**: 16/20 real, 11/20 hoax and 9/10 satire. The System 1
   gate caught 8 of the 10 satire pieces; S09 fell through to `Real` (a hit under the rule),
   and S10 was flagged `Fake` by the live web stage (a miss).
-- **One serious real news item (R09) was still flagged as satire** by the classifier. Three
+- **The previous classifier version flagged one real item (R09) as satire** in that run.
+  The current model no longer flags it or any other real benchmark item as satire. Three
   real items (R15, R17, R19) were called `Fake` by RoBERTa. This is the main cost of a
   style-based gate and the reason the classifier threshold favours precision.
 - **RoBERTa was 100% confident and wrong on 5 hoaxes**: H04 (free TATA laptops), H09 (NASA
@@ -289,22 +291,26 @@ plain Python, so runtime needs no scikit-learn or torch. Only generic cues remai
 fallback when the model is missing.
 
 - **Training data:** open CC BY 4.0 News Headlines Dataset for Sarcasm Detection (The
-  Onion vs HuffPost) plus 68 curated examples in `data/satire_train_extra.jsonl`
-  (40 satire, 28 non-satire).
+  Onion vs HuffPost) plus 285 curated examples in `data/satire_train_extra.jsonl`
+  (149 satire, 136 non-satire). A stratified slice of the curated set is used for
+  validation only.
 - **Held-out set:** `benchmark/heldout.jsonl` (12 satire, 6 news-style, 6 hoax-style) was
   written separately and is never used in training or threshold selection.
-- **Threshold:** chosen on validation data only (`0.490` in the current model), with a
+- **Threshold:** chosen on validation data only (`0.510` in the current model), with a
   precision floor so real news is not easily labelled satire.
 
 ![Satire classifier evaluation: precision, recall and F1 on held-out and headline test sets](docs/assets/satire-eval.svg)
 
-On the held-out set, the combined gate reached **0.667 accuracy, 0.833 precision, 0.417
-recall and 0.556 F1**: it caught 5 of 12 satire items with 1 false positive. Generic cues
-alone caught 0 satire items. On the larger Onion/HuffPost headline test split (2,862
-items), the same model reaches **0.856 accuracy, 0.839 precision, 0.864 recall and 0.851
-F1** (ROC AUC 0.933). Recall on in-domain satire is modest because the threshold favours
-precision; that is an honest limitation, not a general accuracy claim. In the 50-item
-benchmark, R09 was the one real item flagged as satire by the gate.
+On the held-out set, the combined gate reached **0.958 accuracy, 1.000 precision, 0.917
+recall and 0.957 F1**: it caught 11 of 12 satire items with 0 false positives. Generic cues
+alone caught 0 satire items. Compared with the earlier model (5 of 12 with 1 false
+positive), recall increased and the false positive is gone. On the larger Onion/HuffPost
+headline test split (2,862 items), the same model reaches **0.849 accuracy, 0.847
+precision, 0.834 recall and 0.841 F1** (ROC AUC 0.929). Recall on held-out in-domain satire
+is higher, but the held-out set is small and the threshold still favours precision; that is
+an honest limitation, not a general accuracy claim. In the 50-item benchmark, the earlier
+model flagged the real item R09 as satire; the current model no longer flags it (score
+0.33), and no real benchmark item is flagged as satire by the gate.
 
 Per-item held-out results and limits: [`benchmark/SATIRE.md`](benchmark/SATIRE.md). Raw
 metrics: [`models/satire_metrics.json`](models/satire_metrics.json). Reproduce:
@@ -352,6 +358,9 @@ The complete table with provider and model-brain variables is in the repository'
   llama.cpp and LM Studio profiles, BYOK hosted providers, tool calling, retries, key
   pools, fallback chains, SQLite sessions and a small CLI (`python -m fnd.brain status`).
   See [`docs/BRAIN.md`](docs/BRAIN.md).
+- **Ideal model list:** every layer has a free default, a stronger free option and a
+  GPU/research target. See the summary table below and the full pairing, training and
+  fine-tuning roadmap in [`docs/MODELS.md`](docs/MODELS.md).
 - **System 2 agent:** optional second opinion only when confidence is uncertain or sources
   conflict. Off by default; use a local model through the brain.
 - **Media checks:** hashes, metadata, C2PA and optional remote/local detectors. Video and
@@ -360,6 +369,47 @@ The complete table with provider and model-brain variables is in the repository'
 - **Free models and GPUs:** [`docs/FREE_MODELS.md`](docs/FREE_MODELS.md) lists free
   training and model options. [`training/README.md`](training/README.md) has recipes for
   TF-IDF, satire, encoder fine-tuning and running a local System 1 server.
+
+## Model choices and training roadmap
+
+Every layer keeps a free local default. Use the table to choose a better model only when
+you have the hardware, then check it on a held-out set. Full details, pairings, training
+recipes, datasets, hardware notes and a phased plan for contributors and maintainers are
+in [`docs/MODELS.md`](docs/MODELS.md).
+
+| Layer | Default (free, CPU) | Best free upgrade | Ideal with GPU / resources |
+| --- | --- | --- | --- |
+| Real/Fake verdict | `hamzab/roberta-fake-news-classification` | Enable local NLI stance + claim search | Fine-tuned `ModernBERT-base` / `DeBERTa-v3-base`, or `Daxlia/Verite` / `roe-ai/difraud-deception-ensemble` |
+| Evidence stance | Heuristic | `cross-encoder/nli-deberta-v3-xsmall` | `DeBERTa-v3-base-mnli-fever-anli` (English), `mDeBERTa-v3-base-mnli-xnli` (multilingual), `FineCat` NLI |
+| Satire gate | Trained TF-IDF logistic regression + generic cues | Same model | Fine-tuned `mDeBERTa-v3-base` / `xlm-roberta-base` satire model |
+| Clickbait signal | Heuristic | `ENTUM-AI/distilbert-clickbait-classifier` | Fine-tuned DistilBERT / mDeBERTa clickbait model |
+| AI-text check | `Hello-SimpleAI/chatgpt-detector-roberta` + heuristic | Same model + span coverage | Apollo RoBERTa + MAGE + local perplexity detector |
+| System 1 decisions | Local heuristic | Small local NLI zero-shot server | `Perplexity Decider v1.3` / `mammoth-1` / `Decision Hard` (typed choices) |
+| System 2 verifier | Off; local Ollama `qwen3` when on | `qwen3:8b` local | `Qwen3.8-27B` (1 GPU), `gpt-oss-120b` or `DeepSeek V4.1 Flash` (multi-GPU) |
+| Media detectors | Hashes, metadata, C2PA | `commfor-model-384` (image), `pellav2` (audio) | `DefakerOne2` (image + video), `AASIST4` (audio) |
+
+How to pair them:
+
+- Search claims, rerank evidence with NLI, then let the wording model support the evidence.
+  Never let RoBERTa or an LLM decide alone.
+- System 1 returns typed choices. System 2 uses them, cites evidence and uses a judge model
+  from a different family.
+- Satire, AI-text and clickbait stay separate labels. They never force Real/Fake.
+- Calibrate confidence on validation and report ECE/Brier on held-out data.
+
+Training and fine-tuning plan (free CPU → recovered GPU → multi-GPU):
+
+1. **Now, no GPU:** expand curated satire and multilingual rows, enable small NLI, add
+   calibration on the benchmark.
+2. **Free Kaggle/Colab T4:** fine-tune NLI stance, clickbait and a ModernBERT verdict
+   model; publish a model card for each.
+3. **Single 24 GB GPU:** serve a small System 1 decision model and a 27B 4-bit System 2
+   verifier; test the full pipeline.
+4. **Multi-GPU / newsroom:** train the deception ensemble, multilingual models, video and
+   audio detectors, and a LoRA verifier on audit trajectories.
+
+Never train on the benchmark or held-out items. Keep a fallback for every model. Full
+steps, base-model pairings, datasets, eval metrics and env vars: [`docs/MODELS.md`](docs/MODELS.md).
 
 ## Training
 
@@ -409,7 +459,7 @@ benchmark/              50-item dataset, runner, held-out satire set, REPORT.md,
 data/                   curated satire training examples (other data is gitignored)
 training/               satire and encoder training scripts, System 1 server, recipes
 scripts/                demo recorder, docs asset generator, helper scripts
-docs/                   deployment, OpenAPI, platform/brain/review docs, assets, demos
+docs/                   deployment, OpenAPI, model choices, platform/brain/review docs, assets, demos
 extension/              Manifest V3 browser extension
 tests/                  pytest suite with fakes (no key, no network, no torch)
 .github/workflows/      CI, release and GHCR publish workflows
@@ -436,8 +486,9 @@ brain tool loop and every route. CI runs on Python 3.10, 3.11 and 3.12.
   · [Platform reference](docs/PLATFORM.md)
 - [Model brain](docs/BRAIN.md) · [Deep review](docs/REVIEW.md)
   · [Free models, GPUs and datasets](docs/FREE_MODELS.md)
-- [Training recipes](training/README.md) · [Roadmap](ROADMAP.md)
-  · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Support](SUPPORT.md)
+- [Model choices and training roadmap](docs/MODELS.md) · [Training recipes](training/README.md)
+  · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
+  · [Support](SUPPORT.md)
 
 ## Limitations
 
@@ -447,9 +498,10 @@ brain tool loop and every route. CI runs on Python 3.10, 3.11 and 3.12.
 - **The benchmark is small and single-day.** The 50-item run, the 24-item held-out set
   and the headline test split are sanity checks and failure analyses, not general accuracy
   claims. Live search results vary by day.
-- **Satire recall is modest by design.** The classifier keeps precision high; in the
-  held-out set it caught 5 of 12 satire items with 1 false positive. A missed satire still
-  goes through the normal check. More in-domain data and multilingual models are needed.
+- **Satire recall depends on the domain.** The classifier keeps precision high; in the
+  held-out set it caught 11 of 12 satire items with 0 false positives. A missed satire
+  still goes through the normal check. More in-domain data and multilingual models are
+  needed.
 - **Stance detection is heuristic by default.** Claim-level search and debunk cues reduce
   false support. Enable the local NLI model or connect a local System 1 provider and read
   the evidence links.

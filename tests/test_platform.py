@@ -109,6 +109,27 @@ def test_satire_classifier_model_and_injected_gate():
     assert news.content_type == "news_report"
 
 
+def test_strong_classifier_does_not_label_viral_hoax_as_satire():
+    class FakeClassifier:
+        method = "Fake trained classifier"
+
+        def probability(self, text):
+            return 0.97
+
+        def threshold(self):
+            return 0.5
+
+    gatekeeper = SystemOneGatekeeper(
+        Settings(enable_satire_classifier=False,
+                 satire_model_path="missing-model.json.gz"),
+        satire_classifier=FakeClassifier(),
+    )
+    decision = gatekeeper.classify_content(
+        "Forward this message to 10 friends. Share this health tip with everyone."
+    )
+    assert decision.content_type == "rumor_forward"
+
+
 def test_missing_satire_model_falls_back_to_generic_cues():
     from fnd.satire import SatireClassifier
 

@@ -14,7 +14,8 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt requirements-ml.txt ./
-RUN pip install --no-cache-dir -r requirements-ml.txt
+# redis is needed for the shared cache and rate limiter used by docker-compose.yml.
+RUN pip install --no-cache-dir -r requirements-ml.txt "redis>=5.0"
 
 COPY . .
 

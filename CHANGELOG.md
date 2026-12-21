@@ -6,6 +6,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Added
 
+- Ideal model list, pairing rules and phased training/fine-tuning roadmap in `docs/MODELS.md`, summarised in the README and linked from `docs/PLATFORM.md`, `docs/BRAIN.md`, `docs/FREE_MODELS.md`, `training/README.md` and `.env.example`. Covers default, best free and ideal options for verdict, NLI, satire, clickbait, AI-text, System 1, System 2, judge and media models.
+- Expanded curated satire training data (`data/satire_train_extra.jsonl`, 285 rows: 149 satire, 136 not satire). `training/train_satire.py` now uses a stratified curated validation split and validation-selected regularization (`--alpha`, default `0.1`) and curated weight (`15`).
 - Trained satire / parody classifier (`fnd/satire.py`, `models/satire_model.json.gz`) with a pure-Python runtime scorer. It replaces benchmark-specific regex cues; only generic cues remain as a fallback. Settings: `FND_ENABLE_SATIRE_CLASSIFIER`, `FND_SATIRE_MODEL_PATH`. Training script: `training/train_satire.py` (scikit-learn at training time only).
 - Frozen held-out satire set (`benchmark/heldout.jsonl`, 24 items) and evaluator (`benchmark/eval_satire.py`, `benchmark/SATIRE.md`). Not used in training or threshold selection.
 - Production HTTP hardening: security headers (CSP, frame, referrer, permissions, HSTS on HTTPS), `X-Request-ID` + structured request log, `/livez` and `/readyz` probes, `ProxyFix` when `FND_TRUST_PROXY=true`. Settings: `FND_SECURITY_HEADERS`, `FND_REQUEST_LOGGING`.
@@ -22,7 +24,9 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Changed
 
-- `benchmark/run_benchmark.py` builds dynamic counts and was rerun on 2026-12-20; README, `benchmark/README.md` and `docs/REVIEW.md` now use the fresh numbers and remove stale claims.
+- Satire model retrained: held-out accuracy 0.958, precision 1.000, recall 0.917 and F1 0.957 with 0 false positives (was 0.875 accuracy, 1.000 precision, 0.750 recall, 0.857 F1 with 0 false positives). On the 2,862-item headline test split: 0.849 accuracy, 0.847 precision, 0.834 recall, 0.841 F1, ROC AUC 0.929. Threshold is 0.510 (validation only). The real benchmark item R09 is no longer flagged as satire (score 0.33) and no real benchmark item is flagged as satire by the gate.
+- Dockerfile installs the `redis` Python client so the Compose Redis service is used for shared rate limits and cache; added static and app-startup tests for the Docker stack (`tests/test_docker_stack.py`).
+- The 50-item benchmark was rerun on 2026-12-20 with the retrained satire model; README, `benchmark/REPORT.md` and `docs/REVIEW.md` use the fresh numbers.
 - The result page shows clickbait and AI-span signals in the HTML UI; the home page no longer loads Font Awesome or Google Fonts CDNs.
 - Dockerfile now uses Python 3.12, runs as a non-root user, logs Gunicorn access/error output to stdout and checks `/livez`.
 - `provenance.fact_check_lookup` now accepts a local ClaimReview index path and uses the index first. The brain `web_search` tool and `check_domain` tool use the local index and CRED-1 reputation too.

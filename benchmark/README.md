@@ -67,9 +67,12 @@ python benchmark/eval_satire.py
 
 Training uses scikit-learn (`TfidfVectorizer` 1–2 grams + logistic regression);
 runtime scoring in `fnd/satire.py` is pure Python and needs no ML package. The
-threshold is chosen on validation data only (Onion/HuffPost validation split
-plus a slice of the curated set), never on `heldout.jsonl`. Current metrics are
-in `SATIRE.md` and `../models/satire_metrics.json`.
+285 curated examples in `../data/satire_train_extra.jsonl` (149 satire, 136 not
+satire) are split into train and validation with a stratified 80/20 split and
+repeated 15 times in training. The threshold is chosen on validation data only
+(the Onion/HuffPost validation split plus the curated validation slice), never
+on `heldout.jsonl`. Regularization was selected on validation (`alpha=0.1`).
+Current metrics are in `SATIRE.md` and `../models/satire_metrics.json`.
 
 ## How the dataset was built
 

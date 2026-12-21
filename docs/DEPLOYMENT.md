@@ -178,8 +178,10 @@ limit identifier, but avoid logging headers or full URLs with tokens.
   The UI and API always show the method, confidence, evidence and trail.
 - The live web stage depends on a keyless search provider and can be rate-limited
   or return different results on different days.
-- The satire classifier is trained on English headlines plus a small curated
+- The satire classifier is trained on English headlines plus a curated
   Indian-English set; recall on a held-out in-domain set is reported honestly in
-  `benchmark/SATIRE.md` (it trades recall for precision).
+  `benchmark/SATIRE.md` (it trades recall for precision). The current model is
+  at 0.958 accuracy, 1.000 precision and 0.917 recall on the 24-item held-out
+  set. More model options and training steps are in `docs/MODELS.md`.
 - The app is not a substitute for professional fact-checking or legal advice.
   Keep a human review path for high-impact decisions.

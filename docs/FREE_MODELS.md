@@ -10,6 +10,9 @@ services are optional bring-your-own-key paths. Free hosted tiers are useful
 for testing the brain, but they can train on your prompts and change limits
 without notice.
 
+For the full role-by-role list of default, free upgrade and ideal models, plus
+pairings and the training roadmap, see [`MODELS.md`](MODELS.md).
+
 ## 1. Run an LLM for testing (no card, no GPU)
 
 | Service | Free allowance | How to use it here | Caveats |
@@ -68,10 +71,14 @@ checking that the brain, tools and fallback chain work.
 | Fake/real news articles | ISOT `Fake.csv` / `True.csv` | Widely used; deduplicate near-duplicates |
 | AI-generated text | [M4](https://github.com/mbzuai-nlp/M4), [RAID](https://github.com/liamdugan/raid) | Use RAID for robustness evaluation |
 | AI-generated images | [CommunityForensics](https://huggingface.co/datasets/OwensLab/CommunityForensics) | Check dataset card before commercial use |
-| Audio deepfake | [AASIST](https://github.com/clovaai/aasist) (MIT) weights trained on ASVspoof2019 | Old but small (~86K-300K params); a weak signal, not proof |
-| AI text classifier | `Hello-SimpleAI/chatgpt-detector-roberta`, `sloptotal/multilingual-fast-ai-detector` (MIT) | Check model card |
+| Audio deepfake | `Sadanie/pellav2-audio-deepfake-detector` (MIT) — top open-weights result in the Dec 2026 Podonos benchmark; `AASIST4` (check licence); old `AASIST` (MIT) weights trained on ASVspoof2019 | A weak signal, not proof |
+| Video / image forensics | `inclusionAI/DefakerOne2` (2B, image + video + tamper localisation; check licence) | Needs GPU; use behind the media detector contract |
+| AI text classifier | `Hello-SimpleAI/chatgpt-detector-roberta`, `fakespot-ai/roberta-base-ai-text-detection-v1` (Apache-2.0), `yaful/MAGE`, `sloptotal/multilingual-fast-ai-detector` (MIT) | Check model card |
 | Image AI detector | `OwensLab/commfor-model-384` (MIT), `wiltodelta/ai-image-detector` (Apache-2.0) | Avoid ND weights if you want to fine-tune |
 | Clickbait | `ENTUM-AI/distilbert-clickbait-classifier` (Apache-2.0) plus datasets | Headline-only signal |
+| Evidence stance (NLI) | `cross-encoder/nli-deberta-v3-xsmall` (Apache-2.0), `MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli` (MIT), `MoritzLaurer/mDeBERTa-v3-base-mnli-xnli` (MIT) | Test newer options such as `dleemiller/finecat-nli-ultra-l` and `Horizon-Labs/hallucination-guard-base` on your data |
+| System 1 decisions | Laya (421M, Apache-2.0), Kev (Apache-2.0), `pplx-decider-v1.3` Flash (4B, Apache-2.0), `baselabs/elephant-1` (9B), `baselabs/mammoth-1` (27B), `minimodels-ai/decision-hard-candy-gold` (31B Gemma 4, Apache-2.0) | Use the HTTP contract in `docs/PLATFORM.md`; check RAM/VRAM |
+| System 2 LLM | `Qwen/Qwen3.8-27B` (Apache-2.0), `openai/gpt-oss-120b` (Apache-2.0), `deepseek-ai/DeepSeek-V4.1-Flash` (MIT), `google/gemma-4-31b` (Apache-2.0), `zai-org/GLM-5.3-Flash` (MIT) | Newer listings checked Dec 2026; verify exact id/licence before use |
 | Domain reputation | [CRED-1](https://github.com/aloth/cred-1) (CC BY 4.0), [Iffy.news Index](https://iffy.news/index) | Negative-signal list; not listed means unknown |
 | ClaimReview fact-checks | [Data Commons feed](https://datacommons.org/factcheck/download) (CC BY 4.0) | Large (~200 MB); build a local index with `scripts/build_factcheck_db.py` |
 
@@ -84,14 +91,18 @@ AVeriTeC, DeepfakeBench and some Bespoke weights are non-commercial.
 | --- | --- |
 | Test the System 2 brain | `FND_BRAIN_PROVIDER=gemini` + `GEMINI_API_KEY` (or groq/openrouter) |
 | Use local CPU LLM | `ollama pull qwen3:0.6b` + `FND_BRAIN_PROVIDER=ollama` + `FND_BRAIN_MODEL=qwen3:0.6b` |
+| Use local GPU System 2 | `ollama pull qwen3:8b` or serve `Qwen/Qwen3.8-27B` with vLLM; set `FND_BRAIN_PROVIDER=vllm`/`ollama` + `FND_BRAIN_MODEL` |
 | Turn on System 2 in the app | `FND_ENABLE_AGENT=true` |
 | Fine-tuned real/fake encoder | `FND_TRANSFORMER_MODEL=/path/to/saved-model` |
 | Fine-tuned AI-text classifier | `FND_AI_MODEL=/path/to/saved-model` |
 | Clickbait classifier | `FND_CLICKBAIT_MODEL=ENTUM-AI/distilbert-clickbait-classifier` |
 | Local NLI stance | `FND_ENABLE_NLI=true`, `FND_NLI_MODEL=MoritzLaurer/mDeBERTa-v3-base-mnli-xnli` |
-| Local System 1 server | `python training/systemone_server.py` then `FND_DECISION_PROVIDER=custom`, `FND_DECISION_ENDPOINT=http://127.0.0.1:8010/v1/systemone` |
+| Local System 1 server | `python training/systemone_server.py` then `FND_DECISION_PROVIDER=custom`, `FND_DECISION_ENDPOINT=http://127.0.0.1:8010/v1/systemone`; for a larger model use the HTTP contract |
 | Local image AI detector | `FND_MEDIA_IMAGE_MODEL=OwensLab/commfor-model-384` |
 | Local ClaimReview index | `python scripts/build_factcheck_db.py --download --db data/factcheck.db`, then `FND_FACTCHECK_INDEX=./data/factcheck.db` |
+
+Recommended combinations (free CPU, one consumer GPU, multi-GPU) and the
+pairing rules are in [`MODELS.md`](MODELS.md#2-recommended-complete-combinations).
 
 ## 6. Keep tests free
 

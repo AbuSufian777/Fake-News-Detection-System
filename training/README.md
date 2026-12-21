@@ -5,19 +5,40 @@ models this project uses. Everything here is optional: the app works with
 pretrained Hugging Face models, a local Ollama model or the offline fallbacks.
 
 Read [`docs/FREE_MODELS.md`](../docs/FREE_MODELS.md) for the full list of free
-APIs, free GPU notebooks, datasets and licenses. This page is the short path.
+APIs, free GPU notebooks, datasets and licenses, and [`docs/MODELS.md`](../docs/MODELS.md)
+for the complete default/ideal model list, pairings and phased training plan.
+This page is the short path.
 
 ## What can be fine-tuned, and where it plugs in
 
-| Model role | Base model idea | How to plug it into the app |
-| --- | --- | --- |
-| Real/Fake text classifier | `distilroberta-base`, `roberta-base`, `xlm-roberta-base` | `FND_TRANSFORMER_MODEL=/path/to/saved-model` |
-| AI-text classifier | `distilroberta-base`, `Hello-SimpleAI/chatgpt-detector-roberta` | `FND_AI_MODEL=/path/to/saved-model` |
-| Clickbait / style classifier | `distilbert-base-uncased` | `FND_CLICKBAIT_MODEL=/path/to/saved-model` |
-| Evidence stance (NLI) | `cross-encoder/nli-deberta-v3-xsmall` or `MoritzLaurer/mDeBERTa-v3-base-mnli-xnli` | `FND_NLI_MODEL=...` and `FND_ENABLE_NLI=true` |
-| System 1 decision server | zero-shot / NLI / classifier model | `FND_DECISION_ENDPOINT=http://127.0.0.1:8010/v1/systemone` |
-| Image AI detector | `OwensLab/commfor-model-384` or `wiltodelta/ai-image-detector` | `FND_MEDIA_IMAGE_MODEL=...` |
-| System 2 LLM | Qwen3, Llama, Gemma, Phi via Ollama or a free API | `FND_BRAIN_PROVIDER=...` and `FND_BRAIN_MODEL=...` |
+| Model role | Shipped default | Recommended base / best free option | Ideal when you have GPU / resources | Plug-in |
+| --- | --- | --- | --- | --- |
+| Real/Fake text classifier | `hamzab/roberta-fake-news-classification` | `answerdotai/ModernBERT-base`, `microsoft/deberta-v3-base`, `distilroberta-base` | ModernBERT/DeBERTa ensemble; test `Daxlia/Verite` or `roe-ai/difraud-deception-ensemble` | `FND_TRANSFORMER_MODEL=/path/to/saved-model` |
+| AI-text classifier | `Hello-SimpleAI/chatgpt-detector-roberta` | `fakespot-ai/roberta-base-ai-text-detection-v1`, `yaful/MAGE` | Apollo + MAGE + local perplexity detector; evaluate on M4/RAID/EditLens | `FND_AI_MODEL=/path/to/saved-model` |
+| Clickbait / style classifier | Heuristic | `ENTUM-AI/distilbert-clickbait-classifier` | Fine-tuned `distilbert-base-uncased` or `mDeBERTa-v3-base` | `FND_CLICKBAIT_MODEL=/path/to/saved-model` |
+| Evidence stance (NLI) | Heuristic rules | `cross-encoder/nli-deberta-v3-xsmall` | `MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli` (English), `MoritzLaurer/mDeBERTa-v3-base-mnli-xnli` (multilingual); test `dleemiller/finecat-nli-ultra-l` or `Horizon-Labs/hallucination-guard-base` | `FND_NLI_MODEL=...` and `FND_ENABLE_NLI=true` |
+| Satire gate | Trained TF-IDF logistic regression + generic cues | Fine-tuned `mDeBERTa-v3-base` / `xlm-roberta-base` | Multilingual satire encoder + CRED-1 satire domains | `FND_SATIRE_MODEL_PATH` / `fnd/satire.py` |
+| System 1 decision server | Local heuristic | Zero-shot NLI via `training/systemone_server.py` | `pplx-decider-v1.3` Flash (4B), `elephant-1` (9B), `mammoth-1` / `Decision Hard` (27–31B) | `FND_DECISION_ENDPOINT=http://127.0.0.1:8010/v1/systemone` |
+| System 2 LLM | Off; local Ollama `qwen3` when on | `qwen3:8b` or small local model | `Qwen/Qwen3.8-27B` (1 GPU), `gpt-oss-120b` or `DeepSeek-V4.1-Flash` (multi-GPU); judge from a different family | `FND_BRAIN_PROVIDER=...` and `FND_BRAIN_MODEL=...` |
+| Image AI detector | None (hashes/metadata/C2PA) | `OwensLab/commfor-model-384`, `wiltodelta/ai-image-detector` | `DefakerOne2` behind the media detector contract | `FND_MEDIA_IMAGE_MODEL=...` |
+| Audio deepfake detector | None | `Sadanie/pellav2-audio-deepfake-detector` (MIT) | `AASIST4` or `pellav2` behind the media detector contract | `FND_MEDIA_DETECTOR_ENDPOINT=...` |
+| Video deepfake detector | None | Keyframe sampler + image detector | `DefakerOne2` or open keyframe model behind the media contract | `FND_MEDIA_DETECTOR_ENDPOINT=...` |
+
+### Which to pair with which
+
+- **Satire + generic cues + CRED-1 satire domains** feed the System 1 gate. Never send
+  satire to a Real/Fake classifier first.
+- **Retriever + NLI reranker + debunk rules** produce evidence, then RoBERTa or a fine-tuned
+  encoder only supports the wording signal. Do not let one model decide alone.
+- **System 1 (typed choices) + System 2 (JSON verdict with citations) + a judge from a
+  different model family.** The answerer and judge must not be the same model.
+- **AI-text, clickbait, provenance and media** stay separate signals. They never change
+  the Real/Fake verdict.
+- **Calibration** pairs with every verdict model: fit temperature/isotonic on validation
+  and report ECE/Brier on held-out data.
+- **Base-model pairings for fine-tuning:** ModernBERT/DeBERTa for verdict and NLI;
+  RoBERTa-large/ModernBERT for AI-text; DistilBERT/mDeBERTa for clickbait; Qwen3.8/Gemma 4
+  for System 2 LoRA; a small typed-decision model for System 1.
 
 ## Path 1: run an LLM for testing with no own hardware
 
@@ -118,11 +139,27 @@ accuracy and calibration; a model that memorises the test items is not useful.
 | AI-text robustness | [RAID](https://github.com/liamdugan/raid) | Large benchmark with attacks; use for eval |
 | AI-image detection | [CommunityForensics](https://huggingface.co/datasets/OwensLab/CommunityForensics) | 2.7M generated images, inspect license terms |
 | Clickbait | [clickbait_detection_dataset](https://huggingface.co/datasets/christinacdl/clickbait_detection_dataset) | About 38K headlines with binary labels |
-| Satire / parody | Add your own small labelled set | Collect from known satire sites with source URLs |
+| Satire / parody | Onion/HuffPost Sarcasm Headlines (CC BY 4.0) + `data/satire_train_extra.jsonl` | Add your own labelled set from known satire sites with source URLs |
+| Stance / NLI | SNLI, MNLI, ANLI, FEVER NLI pairs | Check licences; useful for NLI fine-tuning |
+| Evidence ranking | Claim–passage pairs from FEVER and fact-check pages | Build from your own audit logs too |
 
 Some datasets are non-commercial (for example AVeriTeC, DeepfakeBench and
 some model weights). Record the license of every dataset and checkpoint you
 use. Do not claim benchmark accuracy from a model trained on benchmark items.
+
+## Phased training plan
+
+The full plan with model names, hardware, eval metrics and env vars is in
+[`docs/MODELS.md`](../docs/MODELS.md). Short version:
+
+1. **No GPU:** expand curated satire and multilingual rows; enable the small NLI
+   model; add calibration on the benchmark.
+2. **Free Kaggle/Colab T4:** fine-tune NLI stance, clickbait and a ModernBERT verdict
+   model; publish a model card under `training/models/`.
+3. **Single 24 GB GPU:** serve a 4B System 1 decision model and a 27B 4-bit System 2
+   verifier, with a judge from a different family; test the full pipeline.
+4. **Multi-GPU / newsroom data:** deception ensemble, multilingual models, video/audio
+   detectors and LoRA on audit trajectories.
 
 ## Checklist before you publish a model
 

@@ -143,7 +143,13 @@ def main() -> int:
     parser.add_argument("--out", default=str(DEFAULT_OUT))
     parser.add_argument("--metrics-out", default=str(DEFAULT_METRICS))
     parser.add_argument("--features", type=int, default=15000)
-    parser.add_argument("--curated-weight", type=int, default=10)
+    parser.add_argument("--curated-weight", type=int, default=15)
+    parser.add_argument(
+        "--alpha",
+        type=float,
+        default=0.1,
+        help="L2 regularization strength (alpha = 1 / C); chosen on validation",
+    )
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
 
@@ -169,17 +175,30 @@ def main() -> int:
     extra_path = Path(args.extra)
     if extra_path.exists():
         extra = _read_jsonl(extra_path)
-        for index, row in enumerate(extra):
+        all_extra_text: list[str] = []
+        all_extra_labels: list[int] = []
+        for row in extra:
             text = str(row.get("text") or "").strip()
             if not text:
                 continue
-            label = int(row.get("label", 0))
-            if index % 4 == 0 and len(curated_val_labels) < 16:
-                curated_val_text.append(text)
-                curated_val_labels.append(label)
-            else:
-                extra_text.append(text)
-                extra_labels.append(label)
+            all_extra_text.append(text)
+            all_extra_labels.append(int(row.get("label", 0)))
+        # Hold out a stratified slice of the curated set for validation only.
+        if len(all_extra_labels) >= 10 and len(set(all_extra_labels)) == 2:
+            (
+                extra_text,
+                curated_val_text,
+                extra_labels,
+                curated_val_labels,
+            ) = train_test_split(
+                all_extra_text,
+                all_extra_labels,
+                test_size=0.2,
+                random_state=args.seed,
+                stratify=all_extra_labels,
+            )
+        else:
+            extra_text, extra_labels = all_extra_text, all_extra_labels
         # Repeat the small in-domain set so it is not drowned by 20k headlines.
         weight = max(1, args.curated_weight)
         x_train = x_train + extra_text * weight
@@ -192,14 +211,15 @@ def main() -> int:
         sublinear_tf=True,
     )
     x_train_vec = vectorizer.fit_transform(x_train)
+    alpha = max(1e-4, args.alpha)
     try:
         # scikit-learn 1.10+ prefers alpha = 1 / C.
         model = LogisticRegression(
-            max_iter=1000, alpha=0.25, random_state=args.seed, class_weight="balanced"
+            max_iter=1000, alpha=alpha, random_state=args.seed, class_weight="balanced"
         )
     except TypeError:  # older scikit-learn
         model = LogisticRegression(
-            max_iter=1000, C=4.0, random_state=args.seed, class_weight="balanced"
+            max_iter=1000, C=1.0 / alpha, random_state=args.seed, class_weight="balanced"
         )
     model.fit(x_train_vec, y_train)
 
@@ -250,6 +270,10 @@ def main() -> int:
             "headline_train_rows": len(x_train),
             "headline_val_rows": len(x_val),
             "headline_test_rows": len(x_test),
+            "curated_train_rows": len(extra_text),
+            "curated_val_rows": len(curated_val_text),
+            "curated_weight": weight,
+            "alpha": alpha,
             "vocabulary_size": len(features),
             "seed": args.seed,
         },

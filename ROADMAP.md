@@ -23,9 +23,22 @@ paid hosted services kept optional.
 - [x] Local SQLite index builder for the open ClaimReview feed
 - [x] Brain tool availability gating and no-LLM pruning of old tool results
 - [x] Trained satire/parody classifier with a frozen 24-item held-out evaluation
+- [x] Retrained satire model with 285 curated examples: held-out recall 0.917 with 0 false positives; R09 no longer flagged as satire
 - [x] Fresh 50-item benchmark rerun with the current pipeline
 - [x] Clickbait, AI-span and satire signals in the clean no-CDN HTML result page
 - [x] Production hardening: security headers, request IDs, probes, OpenAPI, Compose, deployment guide
+- [x] Ideal model list, pairing rules and phased training/fine-tuning roadmap in `docs/MODELS.md`
+
+## Next: model quality and training (see `docs/MODELS.md`)
+
+- [ ] **Expand the held-out satire set and retrain a multilingual satire encoder.** Current default is TF-IDF logistic regression (held-out recall 0.917, precision 1.000, 0 false positives on 24 items). Target: >0.90 recall on a larger independent set with no new false positives on real news. Base: `mDeBERTa-v3-base` / `xlm-roberta-base`.
+- [ ] **Turn on the local NLI stance model in a benchmark run.** Compare `nli-deberta-v3-xsmall`, `DeBERTa-v3-base-mnli-fever-anli` and `mDeBERTa-v3-base-mnli-xnli` on the same set.
+- [ ] **Fine-tune a ModernBERT verdict model.** Data: FEVER + LIAR + ISOT + Indian news, deduplicated; report fresh held-out precision, recall and calibration, not one accuracy number.
+- [ ] **Run a System 1 decision model run.** Serve a local 4B/9B typed-decision model, measure latency, invalid outputs and false satire flags on the benchmark.
+- [ ] **System 2 verifier and judge pairing.** Qwen3.8-27B (or local qwen3:8b) answers with tools; a different-family model judges citations and JSON.
+- [ ] **Confidence calibration (reliability diagram / ECE) on the benchmark.** Fit on validation only; report ECE/Brier on held-out data.
+- [ ] **Add model cards under `training/models/`** for every fine-tuned checkpoint (data, licence, seed, held-out scores).
+- [ ] **Media detectors.** `commfor-model-384` for images, `pellav2` / AASIST4 for audio, `DefakerOne2` for video, all behind the detector contract.
 
 ## Next: detection quality
 

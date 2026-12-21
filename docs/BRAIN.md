@@ -22,7 +22,8 @@ The brain lives in `fnd/brain/`:
 
 ## Quick start: free local model
 
-Pick one local server. No account or key is needed.
+Pick one local server. No account or key is needed. For the full role-by-role
+model list, ideal GPU choices and pairings, see [`MODELS.md`](MODELS.md).
 
 ### Ollama (easiest, default)
 
@@ -74,6 +75,22 @@ custom endpoint. Otherwise the brain probes Ollama, vLLM, llama.cpp and
 LM Studio in that order and uses the first reachable server. If none answers
 and no provider key is set, it stays on the free Ollama default.
 
+## Recommended System 2 models
+
+| Setup | Model | Why |
+| --- | --- | --- |
+| Shipped default | Ollama `qwen3` (off until enabled) | Free, local, works on a laptop with enough RAM |
+| Small CPU / 8–16 GB RAM | `qwen3:0.6b`, `gemma3:270m`, or `qwen3:8b` | Runs offline; short prompts and few tools |
+| One 12–24 GB GPU | `Qwen/Qwen3.8-27B` in 4-bit, or `qwen3:8b` | Good JSON/tool reliability with local data |
+| Multi-GPU / newsroom | `openai/gpt-oss-120b` (Apache-2.0), `deepseek-ai/DeepSeek-V4.1-Flash` (MIT), `moonshotai/Kimi-K3.1-Pro` | Strong reasoning; keep a second family as judge |
+| Optional BYOK | Gemini Flash, Claude Sonnet, OpenAI mini, DeepSeek, Groq Llama | Use only when data may leave your server |
+
+Pair System 2 with a **different-family judge** (`FND_AUX_PROVIDER` / `FND_AUX_MODEL`),
+typed choices from System 1 and free evidence tools. Do not use the same model for the
+answer and the judge. Hosted or free API tiers may train on prompts; prefer local models
+for private text. Names checked December 2026: verify model ids and licences on the
+vendor page.
+
 ## Hosted providers with your own key (optional)
 
 The key is read from the provider's own env var. A key is only sent to that
@@ -81,6 +98,7 @@ provider's base URL, so keys never leak to another endpoint.
 
 | Provider | `FND_BRAIN_PROVIDER` | Env var | Default model |
 | --- | --- | --- | --- |
+| Ollama (local, default) | `ollama` | none | `qwen3` |
 | OpenRouter (has free open-weight models) | `openrouter` | `OPENROUTER_API_KEY` | `meta-llama/llama-3.3-70b-instruct:free` |
 | OpenAI | `openai` | `OPENAI_API_KEY` | `gpt-4o-mini` |
 | Anthropic (native Messages API) | `anthropic` | `ANTHROPIC_API_KEY` | `claude-sonnet-4-5` |

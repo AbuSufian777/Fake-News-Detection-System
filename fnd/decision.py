@@ -210,18 +210,23 @@ class HeuristicSystemOne:
 
         probability, threshold, model_method = self._classifier_score(cleaned)
         if probability is not None and probability >= threshold:
-            signals = [
-                f"trained satire classifier: p={probability:.3f} "
-                f"(threshold {threshold:.2f})"
-            ]
-            if satire_score >= 0.5:
-                signals.append(satire_signal)
-            return ContentDecision(
-                "satire_parody",
-                min(0.98, max(probability, satire_score)),
-                tuple(signals),
-                model_method or "Trained satire classifier",
-            )
+            # A strong viral-forward or health-hoax marker is a rumour, not
+            # satire, unless a generic satire cue or explicit parody word is
+            # present. This keeps forward-style hoaxes out of the Satire label.
+            has_satire_cue = satire_score >= 0.5
+            if has_satire_cue or not _RUMOR_RE.search(cleaned):
+                signals = [
+                    f"trained satire classifier: p={probability:.3f} "
+                    f"(threshold {threshold:.2f})"
+                ]
+                if has_satire_cue:
+                    signals.append(satire_signal)
+                return ContentDecision(
+                    "satire_parody",
+                    min(0.98, max(probability, satire_score)),
+                    tuple(signals),
+                    model_method or "Trained satire classifier",
+                )
         if satire_score >= 0.5:
             return ContentDecision(
                 "satire_parody", min(0.95, satire_score), (satire_signal,), self.name

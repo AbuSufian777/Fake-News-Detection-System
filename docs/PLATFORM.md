@@ -123,7 +123,7 @@ export FND_ENABLE_NLI=true
 export FND_NLI_MODEL=cross-encoder/nli-deberta-v3-xsmall
 ```
 
-The default model is small (about 70M parameters, Apache-2.0) and runs on CPU. For a GPU or more accuracy, try `MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli` (MIT) or `MoritzLaurer/mDeBERTa-v3-base-mnli-xnli` (multilingual, MIT). The app maps entailment to support, contradiction to debunk/refute, and neutral to unrelated. If the model cannot load, the gatekeeper falls back to the heuristic.
+The default model is small (about 70M parameters, Apache-2.0) and runs on CPU. For a GPU or more accuracy, try `MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli` (MIT) or `MoritzLaurer/mDeBERTa-v3-base-mnli-xnli` (multilingual, MIT). Newer options to test on your data include `dleemiller/finecat-nli-ultra-l` and `Horizon-Labs/hallucination-guard-base`; the full role-by-role list is in [`MODELS.md`](MODELS.md). The app maps entailment to support, contradiction to debunk/refute, and neutral to unrelated. If the model cannot load, the gatekeeper falls back to the heuristic.
 
 NLI neutral does not mean "not enough evidence". Absence of evidence is handled by retrieval coverage, not by this score.
 
@@ -173,6 +173,23 @@ If `c2pa-python` is not installed, the report says so and the rest of the analys
 ## System 1 gatekeeper providers
 
 The default is a fast local heuristic. It needs no model download and no key.
+
+### Model choices for System 1
+
+See [`MODELS.md`](MODELS.md) for the full list and pairing rules. Short version:
+
+| Setup | Option |
+| --- | --- |
+| Shipped default | Heuristic + trained satire classifier |
+| Free CPU upgrade | `training/systemone_server.py` with `cross-encoder/nli-deberta-v3-xsmall` |
+| Local open-source servers | Laya (421M, Apache-2.0), Kev (Apache-2.0) |
+| Small GPU decision models | `perplexity-ai/pplx-decider-v1.3` Flash (4B, Apache-2.0), `baselabs/elephant-1` (9B), AWS Strands Decider 2B |
+| Ideal quality | `baselabs/mammoth-1` (27B, MIT base), `perplexity-ai/pplx-decider-v1.3` (27B, Apache-2.0), `minimodels-ai/decision-hard-candy-gold` (31B Gemma 4, Apache-2.0) |
+| Optional hosted BYOK | Hosted Jev 1.16, Gemini Decision 2 or any compatible typed-choice endpoint |
+
+System 1 models return typed choices and probabilities; they do not write free text.
+Pair System 1 with System 2 from a different model family, and keep the local heuristic
+as fallback.
 
 To use a local open-source model, run **Laya** or **Kev** (both Apache-2.0) and point the app at the endpoint. The JSON contract is:
 
@@ -294,7 +311,7 @@ export FND_MEDIA_DETECTOR_ENDPOINT=http://127.0.0.1:8020/detect
 
 This is the path for open-source video and audio deepfake models. It avoids making OpenCV, FFmpeg or large model downloads mandatory. A `FND_MEDIA_DETECTOR_API_KEY` is optional and only needed if your self-hosted or hosted detector asks for one.
 
-Where to find open models: benchmark lists such as `ant-research/Awesome-AIGC-Image-Video-Detection` (Community Forensics, AIGVDBench, GenVidBench, AGIDefect-4K, ActivityForensics). Check each model's license before use.
+Where to find open models: benchmark lists such as `ant-research/Awesome-AIGC-Image-Video-Detection` (Community Forensics, AIGVDBench, GenVidBench, AGIDefect-4K, ActivityForensics). Check each model's license before use. Current free options checked December 2026: `OwensLab/commfor-model-384` (images), `Sadanie/pellav2-audio-deepfake-detector` (audio, MIT), `inclusionAI/DefakerOne2` (image and video, 2B) and `AASIST4` (audio). See [`MODELS.md`](MODELS.md) for the full table and training roadmap.
 
 What is not built in:
 

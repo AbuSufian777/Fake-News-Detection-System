@@ -134,6 +134,9 @@ confident and wrong by the scoring above.
   classifier and generic cues), claim-level web check, RoBERTa, TF-IDF
   fallback and a separate clickbait and AI-text signal.
 - Held-out satire evaluation is reported separately in
-  `benchmark/SATIRE.md`.
+  `benchmark/SATIRE.md`. The satire model was retrained after this run: the
+  current model scores R09 at 0.333 (not satire) and flags no real benchmark
+  item as satire, with 11 of 12 held-out satire items caught and 0 false
+  positives.
 - This is a 50-item benchmark, not a scientific test. Use it to find
   failure modes, not to claim an accuracy number.
