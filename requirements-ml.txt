@@ -6,3 +6,5 @@ transformers>=4.40,<6
 scikit-learn>=1.3
 pandas>=2.0
 numpy>=1.24
+# Image metadata, perceptual hash and the local image/video-keyframe detector
+Pillow>=10.0

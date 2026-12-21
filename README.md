@@ -5,6 +5,8 @@
 [![Try the browser demo](https://img.shields.io/badge/try%20it-GitHub%20Pages-222?logo=githubpages)](https://rdxhemadri.github.io/Fake-News-Detection-System/)
 [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/rdxhemadri/Fake-News-Detection-System/blob/main/docs/demo.ipynb)
 [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/rdxhemadri/Fake-News-Detection-System)
+[![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
+[![Good first issues](https://img.shields.io/github/issues/rdxhemadri/Fake-News-Detection-System/good%20first%20issue?label=good%20first%20issues&color=blue)](https://github.com/rdxhemadri/Fake-News-Detection-System/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
 [![GitHub release](https://img.shields.io/github/v/release/rdxhemadri/Fake-News-Detection-System?include_prereleases)](https://github.com/rdxhemadri/Fake-News-Detection-System/releases)
 [![Docker image](https://img.shields.io/badge/ghcr.io-fake--news--detection--system-2496ED?logo=docker&logoColor=white)](https://github.com/rdxhemadri/Fake-News-Detection-System/pkgs/container/fake-news-detection-system)
 [![CI](https://github.com/rdxhemadri/Fake-News-Detection-System/actions/workflows/ci.yml/badge.svg)](https://github.com/rdxhemadri/Fake-News-Detection-System/actions/workflows/ci.yml)
@@ -136,7 +138,7 @@ to enable Pages.
 | Provenance (`fnd/provenance.py`) | SHA-256, EXIF/XMP, perceptual hash, C2PA, RDAP, keyless fact-check search, open OSINT, Wayback | On |
 | Domain reputation (`fnd/reputation.py`) | Free keyless CRED-1 lookup: fake, unreliable, mixed, conspiracy, satire, rumor | On (does not block checks) |
 | Local ClaimReview index (`fnd/factcheck_index.py`) | Offline SQLite FTS5 search over the open ClaimReview feed | Optional path |
-| Media analysis (`fnd/media.py`) | Hashes, metadata, C2PA and optional detector regions/timestamps for image, video and audio | On; ML detector optional |
+| Media analysis (`fnd/media.py`) | Hashes, metadata, C2PA, local image model and video keyframe scoring, or remote detector regions/timestamps for image, video and audio | On; ML detector optional |
 | Audit bundles (`fnd/audit.py`) | Hash + optional HMAC signature, SQLite or PostgreSQL storage, JSON/Markdown export | On |
 | API protection (`fnd/security.py`) | API keys and fixed-window rate limits in memory or Redis | Open by default |
 | System 2 escalation (`fnd/agent.py`) | Second opinion only when confidence is uncertain or sources conflict | Off |
@@ -150,20 +152,37 @@ You need Python 3.10 or newer. Python 3.10–3.12 is the smoothest range for PyT
 ```bash
 git clone https://github.com/rdxhemadri/Fake-News-Detection-System.git
 cd Fake-News-Detection-System
+./scripts/quickstart.sh --ml       # one command: venv + deps + .env + start the app
+```
 
+Or do it by hand:
+
+```bash
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
-
 pip install -r requirements-ml.txt # adds the local language models
+cp .env.example .env               # optional: edit settings; .env is read automatically
 python app.py                      # or: make run
 ```
 
 Open <http://127.0.0.1:5000>.
 
+Check articles or media from the terminal too:
+
+```bash
+python -m fnd check "The central bank left interest rates unchanged on Thursday and said inflation remained in range."
+python -m fnd check --url https://example.com/news/story --json
+python -m fnd media photo.jpg --json
+python -m fnd version
+```
+
 - The first analysis downloads `hamzab/roberta-fake-news-classification` (~500 MB) and the
   optional AI-text model, then caches them under `HF_HOME`.
 - A light install (`pip install -r requirements.txt`) starts the app, uses offline
   heuristics and reports missing language stages in `/health`.
+- To score AI-generated images and video keyframes locally, set
+  `FND_MEDIA_IMAGE_MODEL=OwensLab/commfor-model-384` (needs `requirements-ml.txt`;
+  video also needs FFmpeg).
 - No token or cloud account is needed for the full local default path.
 
 Useful checks:
@@ -326,7 +345,9 @@ python benchmark/eval_satire.py
 ## Configuration
 
 Every setting is an environment variable with a safe default. Copy
-[`.env.example`](.env.example) to `.env` and edit it. Common settings:
+[`.env.example`](.env.example) to `.env` and edit it. The app loads `.env`
+automatically; real environment variables win. Set `FND_DISABLE_DOTENV=true` to
+ignore the file. Common settings:
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
@@ -338,6 +359,7 @@ Every setting is an environment variable with a safe default. Copy
 | `FND_ENABLE_NLI` / `FND_NLI_MODEL` | `false` / `cross-encoder/nli-deberta-v3-xsmall` | Optional local NLI stance model |
 | `FND_ENABLE_DOMAIN_REPUTATION` | `true` | Free keyless CRED-1 lookup |
 | `FND_FACTCHECK_INDEX` | empty | Offline SQLite ClaimReview index |
+| `FND_MEDIA_IMAGE_MODEL` / `FND_MEDIA_DETECTOR_ENDPOINT` | empty | Local image model (also scores video keyframes) or external media detector |
 | `FND_MAX_CONTENT_CHARS` / `FND_MAX_MODEL_CHARS` | `20000` / `1500` | Input and model text limits |
 | `FND_MAX_UPLOAD_BYTES` / `FND_MAX_MEDIA_BYTES` | `2000000` / `50000000` | Request and media limits |
 | `FND_API_KEYS` | empty (open API) | Comma-separated API keys for `/api/*` |
@@ -363,8 +385,7 @@ The complete table with provider and model-brain variables is in the repository'
   fine-tuning roadmap in [`docs/MODELS.md`](docs/MODELS.md).
 - **System 2 agent:** optional second opinion only when confidence is uncertain or sources
   conflict. Off by default; use a local model through the brain.
-- **Media checks:** hashes, metadata, C2PA and optional remote/local detectors. Video and
-  audio deepfake models are not bundled.
+- **Media checks:** hashes, metadata, C2PA, an optional local image model that also scores video keyframes when FFmpeg is installed, and a remote detector contract. Audio deepfake models are not bundled.
 - **Browser extension:** Manifest V3 popup in [`extension/`](extension/); load unpacked.
 - **Free models and GPUs:** [`docs/FREE_MODELS.md`](docs/FREE_MODELS.md) lists free
   training and model options. [`training/README.md`](training/README.md) has recipes for
@@ -431,8 +452,9 @@ so results match at runtime.
 app.py                  entry point for `python app.py` and Gunicorn
 train.py                TF-IDF fallback training
 fnd/
-  config.py             environment settings
+  config.py             environment settings and .env loader
   app.py                Flask routes, probes, security headers, request IDs
+  __main__.py           terminal CLI: python -m fnd check|media|version
   detector.py           pipeline, verdict, engine status
   decision.py           System 1 gatekeeper, generic satire cues
   satire.py             pure-Python trained satire scorer
@@ -458,9 +480,10 @@ templates/ static/      clean no-CDN UI (base, macros, CSS, JS, SVG sprite)
 benchmark/              50-item dataset, runner, held-out satire set, REPORT.md, SATIRE.md
 data/                   curated satire training examples (other data is gitignored)
 training/               satire and encoder training scripts, System 1 server, recipes
-scripts/                demo recorder, docs asset generator, helper scripts
-docs/                   deployment, OpenAPI, model choices, platform/brain/review docs, assets, demos
+scripts/                quickstart, good-first-issue creator, demo recorder, docs assets, GitHub About/topics
+docs/                   deployment, OpenAPI, model choices, flagship review, platform/brain/review docs, assets, demos
 extension/              Manifest V3 browser extension
+GOVERNANCE.md           roles, decisions, releases and contributor recognition
 tests/                  pytest suite with fakes (no key, no network, no torch)
 .github/workflows/      CI, release and GHCR publish workflows
 ```
@@ -475,8 +498,9 @@ pytest --cov=fnd            # coverage
 ```
 
 The suite covers the URL guard, claim extraction, search scoring, satire gate and model
-fallback, stage order, production headers/probes, audit verification, media hashing, the
-brain tool loop and every route. CI runs on Python 3.10, 3.11 and 3.12.
+fallback, stage order, production headers/probes, audit verification, media hashing and
+detector scoring, the terminal CLI, `.env` loading, the brain tool loop and every route.
+CI runs on Python 3.10, 3.11 and 3.12.
 
 ## Documentation
 
@@ -486,9 +510,9 @@ brain tool loop and every route. CI runs on Python 3.10, 3.11 and 3.12.
   · [Platform reference](docs/PLATFORM.md)
 - [Model brain](docs/BRAIN.md) · [Deep review](docs/REVIEW.md)
   · [Free models, GPUs and datasets](docs/FREE_MODELS.md)
-- [Model choices and training roadmap](docs/MODELS.md) · [Training recipes](training/README.md)
-  · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
-  · [Support](SUPPORT.md)
+- [Model choices and training roadmap](docs/MODELS.md) · [Flagship review and growth plan](docs/FLAGSHIP.md)
+  · [Training recipes](training/README.md) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md)
+  · [Contributing](CONTRIBUTING.md) · [Governance](GOVERNANCE.md) · [Support](SUPPORT.md)
 
 ## Limitations
 
@@ -508,9 +532,10 @@ brain tool loop and every route. CI runs on Python 3.10, 3.11 and 3.12.
 - **Provenance is partial.** C2PA needs `c2pa-python`; domain age needs `python-whois`. A
   missing C2PA manifest is common and is not proof of manipulation. CRED-1 is a
   negative-signal list: not listed means unknown, not reliable.
-- **Media ML detection is not bundled.** Deterministic hashes, metadata and C2PA ship by
-  default. Image models, video/audio deepfake models and region localisation need extra
-  configuration; see [`training/README.md`](training/README.md).
+- **Media ML detection needs a model choice.** Deterministic hashes, metadata and C2PA ship
+  by default. A local Hugging Face image model can score images and video keyframes;
+  audio deepfake models and region localisation need a self-hosted detector endpoint. See
+  [`docs/PLATFORM.md`](docs/PLATFORM.md) and [`training/README.md`](training/README.md).
 - **AI-text detection is a weak signal.** Classifiers and heuristics make false-positive
   and false-negative mistakes; polished human writing can look generated. The label never
   changes the Real/Fake verdict and is not proof of cheating or fraud.
@@ -544,8 +569,12 @@ help? Read [SUPPORT.md](SUPPORT.md).
 Good first issues are in [ROADMAP.md](ROADMAP.md#good-first-issues-small-scoped-no-gpu-needed).
 Pull requests get automatic area labels, and first-time contributors get a welcome
 message. Start in GitHub Codespaces from the badge above, or locally with `make check`
-(lint + tests) and `make hooks` (optional pre-commit hook). Maintainers publish releases
-with the **Release** workflow by `v*` tag or manual run.
+(lint + tests) and `make hooks` (optional pre-commit hook). Read
+[GOVERNANCE.md](GOVERNANCE.md) for roles, decisions and how to become a reviewer.
+Maintainers publish releases with the **Release** workflow by `v*` tag or manual run,
+and set the About text and 20 repository topics with `python scripts/set_github_about.py`.
+The full discovery, contributor and release plan is in
+[docs/FLAGSHIP.md](docs/FLAGSHIP.md).
 
 ## Sponsor
 

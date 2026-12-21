@@ -25,24 +25,33 @@ import urllib.error
 import urllib.request
 
 DESCRIPTION = (
-    "3-stage fake news detector: live fact-checker lookup, RoBERTa, TF-IDF "
-    "fallback and a separate AI-text check. Browser demo, Colab notebook and "
-    "Docker image included."
+    "Open-source fake news and AI-media detector: claim-level fact-checking, "
+    "satire, clickbait and AI-text signals, image/video/audio provenance checks, "
+    "audit trail, API, CLI and Docker."
 )
+# GitHub allows up to 20 topics, lowercase with hyphens, max 50 characters.
+# Keep this list in sync with docs/FLAGSHIP.md.
 TOPICS = [
-    "fact-checking",
+    "fake-news-detection",
     "misinformation",
-    "nlp",
-    "roberta",
+    "disinformation",
+    "fact-checking",
+    "deepfake-detection",
+    "ai-generated-text-detection",
+    "ai-generated-images",
+    "image-forensics",
+    "media-forensics",
+    "synthetic-media-detection",
+    "aigc-detection",
+    "audio-deepfake-detection",
+    "content-provenance",
+    "c2pa",
+    "osint",
     "python",
     "flask",
-    "osint",
-    "ai-detection",
     "huggingface",
+    "machine-learning",
     "docker",
-    "github-pages",
-    "jupyter-notebook",
-    "google-colab",
 ]
 PAGES_URL = "https://rdxhemadri.github.io/Fake-News-Detection-System/"
 
@@ -136,6 +145,7 @@ def main() -> int:
         "topics": TOPICS,
         "has_issues": True,
         "has_wiki": False,
+        "has_discussions": True,
     }
 
     try:

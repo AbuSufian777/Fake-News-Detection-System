@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass, field
+from pathlib import Path
 
 DEFAULT_TRUSTED_SOURCES: tuple[str, ...] = (
     "reuters.com",
@@ -37,6 +38,43 @@ DEFAULT_FACT_CHECKERS: tuple[str, ...] = (
 DEFAULT_CRED1_URL = (
     "https://raw.githubusercontent.com/aloth/cred-1/main/data/cred1_compact.json"
 )
+
+DOTENV_PATH = Path(__file__).resolve().parent.parent / ".env"
+
+
+def load_dotenv(path: str | os.PathLike | None = None) -> dict[str, str]:
+    """Load ``KEY=VALUE`` lines from a ``.env`` file into the environment.
+
+    Existing environment variables are never overwritten. Set
+    ``FND_DISABLE_DOTENV=true`` to ignore the file (tests do this).
+    Returns only the keys that were loaded.
+    """
+    disabled = os.environ.get("FND_DISABLE_DOTENV", "").strip().lower()
+    if disabled in {"1", "true", "yes", "on"}:
+        return {}
+    env_path = Path(path) if path is not None else DOTENV_PATH
+    try:
+        lines = env_path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return {}
+    loaded: dict[str, str] = {}
+    for raw in lines:
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        key = key.strip()
+        if key.startswith("export "):
+            key = key[len("export ") :].strip()
+        if not key or not key.replace("_", "").isalnum():
+            continue
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in {"'", '"'}:
+            value = value[1:-1]
+        if key not in os.environ:
+            os.environ[key] = value
+            loaded[key] = value
+    return loaded
 
 
 def _env_str(name: str, default: str) -> str:
@@ -199,7 +237,8 @@ class Settings:
 
     @classmethod
     def from_env(cls) -> Settings:
-        """Build settings from ``FND_*`` environment variables."""
+        """Build settings from ``FND_*`` environment variables and ``.env``."""
+        load_dotenv()
         return cls(
             transformer_model=_env_str(
                 "FND_TRANSFORMER_MODEL", "hamzab/roberta-fake-news-classification"

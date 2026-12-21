@@ -11,9 +11,13 @@ license: MIT
 repository-code: https://github.com/rdxhemadri/Fake-News-Detection-System
 url: https://rdxhemadri.github.io/Fake-News-Detection-System/
 keywords:
-  - fake news
+  - fake news detection
   - misinformation
+  - disinformation
   - fact checking
+  - deepfake detection
+  - media forensics
+  - content provenance
   - RoBERTa
   - AI text detection
   - Flask

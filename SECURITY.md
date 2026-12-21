@@ -22,5 +22,5 @@ Do not open a public issue. Send a private report through GitHub Security Adviso
 
 - Put the app behind a reverse proxy with TLS, a request rate limit and a request timeout.
 - Run it as a non-root user, as the Dockerfile does.
-- The app has no authentication. Add an API key or a gateway before you expose `/api/predict` to the internet.
+- API keys are optional and off by default. Set `FND_API_KEYS` (and keep `.env` out of Git) or put a gateway in front before you expose `/api/*` to the internet. HTML form routes are not protected by API keys; rate-limit them at the proxy.
 - `validate_url` resolves a host name and then fetches it, so a very fast DNS change (DNS rebinding) can slip past. For a hostile audience, pin the resolved IP and connect to it directly.

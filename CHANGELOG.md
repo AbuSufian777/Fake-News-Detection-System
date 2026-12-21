@@ -6,6 +6,14 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Added
 
+- Terminal CLI (`python -m fnd check "text"`, `python -m fnd check --url ... --json`, `python -m fnd media photo.jpg --json`, `python -m fnd version`). The text form prints label, confidence, separate AI-text and clickbait lines, evidence and the stage trail.
+- One-command setup script `scripts/quickstart.sh` (virtual environment, dependencies, `.env` creation, optional `--ml`, start the server) and `make factcheck-index` for the local ClaimReview index.
+- `.env` file support in `fnd/config.py`: `Settings.from_env()` loads the project `.env` automatically, real environment variables win, and `FND_DISABLE_DOTENV=true` disables the loader. Tests disable the loader so a local `.env` cannot change results.
+- Local AI-generated media scoring for video: when `FND_MEDIA_IMAGE_MODEL` is set and FFmpeg is installed, up to six keyframes are sampled and scored with the image model; the report returns the peak AI score and flagged `timestamps`. The Docker image now includes FFmpeg, and `Pillow` moved into `requirements-ml.txt`. Image label matching is token-aware (for example `portrait` is no longer treated as an `ai` label).
+- Flagship readiness review and growth plan in `docs/FLAGSHIP.md` (comparison with Omarchy, Hermes Agent, open-weight model releases, Linux kernel and agent harnesses; gap table; out-of-box checklist; topics; contributor plan).
+- `GOVERNANCE.md` (roles, decisions, releases, recognition) and `.github/CODEOWNERS`.
+- GitHub discovery helper: `scripts/set_github_about.py` now sets an updated description, 20 search topics (fake news detection, deepfake detection, media forensics, C2PA, AI-generated text/images, OSINT and more) and enables Discussions. `scripts/create_good_first_issues.sh` opens 8 labelled good-first issues with `gh`.
+- README: welcome and good-first-issue badges, terminal CLI examples, one-command quick start, local media model setup and links to the new governance and flagship docs. Keywords updated in `pyproject.toml` and `CITATION.cff`.
 - Ideal model list, pairing rules and phased training/fine-tuning roadmap in `docs/MODELS.md`, summarised in the README and linked from `docs/PLATFORM.md`, `docs/BRAIN.md`, `docs/FREE_MODELS.md`, `training/README.md` and `.env.example`. Covers default, best free and ideal options for verdict, NLI, satire, clickbait, AI-text, System 1, System 2, judge and media models.
 - Expanded curated satire training data (`data/satire_train_extra.jsonl`, 285 rows: 149 satire, 136 not satire). `training/train_satire.py` now uses a stratified curated validation split and validation-selected regularization (`--alpha`, default `0.1`) and curated weight (`15`).
 - Trained satire / parody classifier (`fnd/satire.py`, `models/satire_model.json.gz`) with a pure-Python runtime scorer. It replaces benchmark-specific regex cues; only generic cues remain as a fallback. Settings: `FND_ENABLE_SATIRE_CLASSIFIER`, `FND_SATIRE_MODEL_PATH`. Training script: `training/train_satire.py` (scikit-learn at training time only).
@@ -34,6 +42,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Fixed
 
+- `SECURITY.md` no longer says the app has no authentication; it now documents optional `FND_API_KEYS` and open HTML form routes.
+- The image classifier label check matched `ai` inside words such as `portrait`; it now compares whole tokens and known phrases.
 - The Gemini OpenAI-compatible base URL (`/v1beta/openai`) is kept as is. It no longer gets an extra `/v1` path.
 - Auto-detection now uses `FND_BRAIN_BASE_URL` (or `brain_base_url`) as a custom endpoint when no provider is set. This also works when no model is set.
 - The brain modules use `datetime.timezone.utc` instead of `datetime.UTC`, so the test suite passes on Python 3.10 again.

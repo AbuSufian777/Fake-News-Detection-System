@@ -1,0 +1,144 @@
+from __future__ import annotations
+
+from fnd import media
+from fnd.config import Settings
+from fnd.media import analyze_media
+
+
+def test_label_matching_is_token_aware():
+    assert media._label_is_ai("AI-generated") is True
+    assert media._label_is_ai("fake") is True
+    assert media._label_is_ai("synthetic image") is True
+    assert media._label_is_ai("portrait") is False
+    assert media._label_is_ai("photograph") is False
+    assert media._label_is_real("Real") is True
+    assert media._label_is_real("human photo") is True
+
+
+def test_local_image_detector_maps_score_and_labels(monkeypatch):
+    monkeypatch.setattr(
+        media,
+        "_classify_image",
+        lambda _data, _model: {"score": 0.92, "raw": [{"label": "ai", "score": 0.92}]},
+    )
+    result = media._local_image_detector(b"image-bytes", "fake-image-model")
+    assert result["ai_probability"] == 92.0
+    assert result["label"] == "AI-generated"
+    assert "fake-image-model" in result["method"]
+
+    monkeypatch.setattr(media, "_classify_image", lambda _data, _model: {"score": 0.1})
+    assert media._local_image_detector(b"image-bytes", "fake-image-model")["label"] == "Human-created"
+
+
+def test_classify_image_inverts_real_class(monkeypatch):
+    class FakePipeline:
+        def __call__(self, _image, top_k=5):
+            return [{"label": "real", "score": 0.8}, {"label": "ai", "score": 0.2}]
+
+    import sys
+    import types
+
+    fake_pil = types.ModuleType("PIL")
+    fake_image_module = types.ModuleType("PIL.Image")
+
+    class FakeImage:
+        @staticmethod
+        def open(_stream):
+            return FakeImage()
+
+        def convert(self, _mode):
+            return self
+
+    fake_image_module.open = FakeImage.open
+    fake_image_module.Image = FakeImage
+    fake_pil.Image = fake_image_module
+    monkeypatch.setitem(sys.modules, "PIL", fake_pil)
+    monkeypatch.setitem(sys.modules, "PIL.Image", fake_image_module)
+    monkeypatch.setattr(media, "_load_image_pipeline", lambda _model: FakePipeline())
+
+    result = media._classify_image(b"image-bytes", "binary-model")
+    assert result["score"] == 0.2
+    assert result["raw"]
+
+
+def test_analyze_media_uses_local_image_model(monkeypatch):
+    calls = []
+
+    def fake_local(data, model):
+        calls.append((data, model))
+        return {
+            "method": "Local image classifier (fake-model)",
+            "ai_probability": 88.0,
+            "label": "AI-generated",
+        }
+
+    monkeypatch.setattr(media, "_local_image_detector", fake_local)
+    settings = Settings(media_image_model="fake-model", offline=False)
+    result = analyze_media(
+        "sample.png",
+        b"\x89PNG\r\n\x1a\n" + b"image-body",
+        content_type="image/png",
+        settings=settings,
+    )
+    assert calls and calls[0][1] == "fake-model"
+    assert result["ai_probability"] == 88.0
+    assert result["label"] == "AI-generated"
+    assert any("Detector AI likelihood" in finding for finding in result["findings"])
+
+
+def test_analyze_media_skips_local_model_when_offline(monkeypatch):
+    def fail(*_args, **_kwargs):
+        raise AssertionError("detector must not run offline")
+
+    monkeypatch.setattr(media, "_local_image_detector", fail)
+    settings = Settings(media_image_model="fake-model", offline=True)
+    result = analyze_media("sample.png", b"\x89PNG\r\n\x1a\nbody", settings=settings)
+    assert result["ai_probability"] is None
+    assert result["label"] == "Unknown"
+
+
+def test_analyze_media_uses_local_video_model(monkeypatch):
+    calls = []
+
+    def fake_video(data, filename, model, metadata=None):
+        calls.append((filename, model))
+        return {
+            "method": "Local video keyframe classifier (fake-model, 2 frames)",
+            "ai_probability": 81.0,
+            "label": "AI-generated",
+            "timestamps": [{"start": "00:05", "end": "00:10", "score": 0.91}],
+            "frames_analyzed": 2,
+        }
+
+    monkeypatch.setattr(media, "_local_video_detector", fake_video)
+    settings = Settings(media_image_model="fake-model", offline=False)
+    result = analyze_media("clip.mp4", b"not-a-real-video", settings=settings)
+    assert result["media_type"] == "video"
+    assert calls == [("clip.mp4", "fake-model")]
+    assert result["ai_probability"] == 81.0
+    assert result["manipulation"]["timestamps"][0]["start"] == "00:05"
+
+
+def test_local_video_detector_handles_missing_ffmpeg(monkeypatch):
+    monkeypatch.setattr(media.shutil, "which", lambda _name: None)
+    result = media._local_video_detector(b"video", "clip.mp4", "fake-model")
+    assert "FFmpeg" in result["error"]
+
+
+def test_local_video_detector_aggregates_frames(monkeypatch):
+    monkeypatch.setattr(
+        media,
+        "_extract_video_frames",
+        lambda *_args, **_kwargs: [(5.0, b"frame-1"), (10.0, b"frame-2")],
+    )
+
+    def fake_classify(data, _model):
+        return {"score": 0.9 if data == b"frame-2" else 0.2}
+
+    monkeypatch.setattr(media, "_classify_image", fake_classify)
+    result = media._local_video_detector(b"video", "clip.mp4", "fake-model")
+    assert result["label"] == "AI-generated"
+    assert result["ai_probability"] == 90.0
+    assert result["frames_analyzed"] == 2
+    assert len(result["timestamps"]) == 1
+    assert result["timestamps"][0]["frame_time"] == 10.0

@@ -2,7 +2,9 @@
 
 This file is the public plan for the project. The aim is simple: **free, local
 and open-source verification that a newsroom can run on one server**, with
-paid hosted services kept optional.
+paid hosted services kept optional. For the comparison with flagship open
+source projects, out-of-the-box steps and contributor growth plan, read
+[`docs/FLAGSHIP.md`](docs/FLAGSHIP.md) and [`GOVERNANCE.md`](GOVERNANCE.md).
 
 ## Done
 
@@ -28,6 +30,9 @@ paid hosted services kept optional.
 - [x] Clickbait, AI-span and satire signals in the clean no-CDN HTML result page
 - [x] Production hardening: security headers, request IDs, probes, OpenAPI, Compose, deployment guide
 - [x] Ideal model list, pairing rules and phased training/fine-tuning roadmap in `docs/MODELS.md`
+- [x] Terminal CLI (`python -m fnd check|media|version`) and one-command `scripts/quickstart.sh`
+- [x] Automatic `.env` loading; local image model for images and video keyframes (FFmpeg)
+- [x] GitHub About/topics helper, `CODEOWNERS`, `GOVERNANCE.md` and flagship readiness review (`docs/FLAGSHIP.md`)
 
 ## Next: model quality and training (see `docs/MODELS.md`)
 
@@ -68,6 +73,7 @@ paid hosted services kept optional.
 
 ## Next: open research and contribution
 
+- [ ] **Grow reviewers and maintainers.** Follow [GOVERNANCE.md](GOVERNANCE.md) and invite regular contributors to review one area.
 - [ ] **Evaluation set as data.** Accept PRs that add labelled items to `benchmark/dataset.jsonl` with source URLs and a license note.
 - [ ] **Model card folder.** Add cards for every fine-tuned model under `training/models/` with data, license and held-out scores.
 - [ ] **Colab/Kaggle training notebooks.** Keep `training/colab_quickstart.ipynb` current and add a small System 1 server notebook.
@@ -85,13 +91,16 @@ download; tests use fakes.
 | Add 10 new benchmark items with source URLs and expected labels | `benchmark/dataset.jsonl` | Small |
 | Add tests for `fnd/clickbait.py` edge cases (emoji, all caps, short text) | `tests/` | Small |
 | Add more fact-checker domains for India, Africa, Latin America | `fnd/config.py` | Small |
-| Add a Makefile target to build the local fact-check index | `Makefile` | Small |
 | Add a `--format markdown` option to `benchmark/run_benchmark.py` | `benchmark/run_benchmark.py` | Small |
-| Add a GitHub Actions cache for pip in CI | `.github/workflows/ci.yml` | Small |
+| Add a model card template under `training/models/` | `training/`, `docs/MODELS.md` | Small |
 | Add a note about free API tiers and data privacy to `SUPPORT.md` | `SUPPORT.md` | Small |
 | Add simplified Chinese and Spanish README translation links | `README.md`, `docs/` | Medium |
 | Add a local `check_fn` availability example for the brain tools | `fnd/brain/tools.py`, `tests/test_brain.py` | Medium |
 | Add FTS5 session search | `fnd/brain/sessions.py` | Medium |
+| Add a `--jsonl` batch mode to the `fnd` CLI | `fnd/__main__.py`, `tests/test_cli.py` | Medium |
+
+Maintainers can open the first eight ideas as labelled GitHub issues with
+`bash scripts/create_good_first_issues.sh`.
 
 ## Ownership map
 

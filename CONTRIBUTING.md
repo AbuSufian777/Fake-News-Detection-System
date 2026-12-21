@@ -1,6 +1,9 @@
 # Contributing
 
-Thanks for helping. This guide keeps changes easy to review.
+Thanks for helping. This guide keeps changes easy to review. For roles,
+decisions and how to become a reviewer, read [GOVERNANCE.md](GOVERNANCE.md). For
+the comparison with flagship projects and the growth plan, read
+[docs/FLAGSHIP.md](docs/FLAGSHIP.md).
 
 ## Set up a dev environment
 
@@ -15,6 +18,9 @@ pip install -r requirements-dev.txt
 make run    # or: python app.py
 make check  # lint and tests together
 ```
+
+Or run `./scripts/quickstart.sh --no-run` to create `.venv`, install the web
+dependencies and create `.env` in one step.
 
 `make hooks` installs an optional pre-commit hook that runs `ruff` before each commit.
 
@@ -33,6 +39,12 @@ You do not need PyTorch to work on the web layer, the pipeline or the tests: the
 - Data and benchmark PRs are welcome: add labelled items to `benchmark/dataset.jsonl` with a source URL, a license note and the expected label.
 - Docs fixes, translations and new free fact-check sources are valuable too.
 - Pull requests get area labels automatically (`.github/labeler.yml`).
+- Good first issues are created from `ROADMAP.md`; maintainers run
+  `bash scripts/create_good_first_issues.sh` and label them `good first issue`
+  and `help wanted`. Area labels are `pipeline`, `brain`, `media`, `web`,
+  `benchmark`, `tests`, `ci` and `documentation`.
+- You can also help without code: add labelled rows, fact-checker domains,
+  translations, screenshots, error examples or newsroom case studies.
 
 ## Ownership map
 
@@ -67,13 +79,25 @@ You do not need PyTorch to work on the web layer, the pipeline or the tests: the
 
 Edit `DEFAULT_TRUSTED_SOURCES` or `DEFAULT_FACT_CHECKERS` in `fnd/config.py`, or set `FND_TRUSTED_SOURCES` / `FND_FACT_CHECKERS` at runtime. Only add outlets with a public corrections policy.
 
+## Recognition and growth
+
+- Every merged contribution is credited in the release notes and changelog.
+- After a few focused pull requests in one area you can ask to become a reviewer
+  for that area. Maintainers are invited after sustained, reliable work; see
+  [GOVERNANCE.md](GOVERNANCE.md).
+- There is no Contributor License Agreement. Contributions are under the MIT
+  License.
+
 ## Reporting a bug or asking a question
 
 Use the bug report or question form. Include the input, the expected result, the actual result and the log lines around the error. Remove private text from logs first. [SUPPORT.md](SUPPORT.md) lists the other help paths.
 
 ## Releases
 
-Maintainers publish a release by pushing a `v*` tag or by running the **Release** workflow with a tag such as `v0.2.0`. `.github/workflows/release.yml` creates the GitHub Release with generated notes. `.github/workflows/docker-publish.yml` publishes the Docker image for the same tag.
+Maintainers publish a release by pushing a `v*` tag or by running the **Release**
+workflow with a tag such as `v0.3.0`. Update `CHANGELOG.md`, the version in
+`pyproject.toml`, `fnd/__init__.py`, `CITATION.cff` and `extension/manifest.json`, then
+follow [GOVERNANCE.md](GOVERNANCE.md#releases). `.github/workflows/release.yml` creates the GitHub Release with generated notes. `.github/workflows/docker-publish.yml` publishes the Docker image for the same tag.
 
 ## Commit messages
 

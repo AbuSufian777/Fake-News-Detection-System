@@ -25,5 +25,6 @@ Do not open a public issue. Use [GitHub Security Advisories](https://github.com/
 
 - Start a contribution with [CONTRIBUTING.md](CONTRIBUTING.md).
 - Open the repository in GitHub Codespaces from the badge in the README. The dev container installs the test dependencies for you.
-- Pick an item from the [Roadmap](README.md#roadmap) or a `good first issue`.
+- Pick an item from the [Roadmap](ROADMAP.md) or a `good first issue`.
+- Read [GOVERNANCE.md](GOVERNANCE.md) for roles, decisions and how to become a reviewer.
 - Sponsor development through the **Sponsor** button on the repository page.

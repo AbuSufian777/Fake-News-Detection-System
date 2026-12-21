@@ -1,0 +1,16 @@
+# Default owner. See GOVERNANCE.md and CONTRIBUTING.md for areas and roles.
+* @rdxhemadri
+
+# Detection pipeline, model brain and media checks.
+/fnd/ @rdxhemadri
+/models/ @rdxhemadri
+/training/ @rdxhemadri
+
+# Benchmarks and evaluation data.
+/benchmark/ @rdxhemadri
+/data/ @rdxhemadri
+
+# Platform, deployment and contribution files.
+/.github/ @rdxhemadri
+/docker-compose.yml @rdxhemadri
+/Dockerfile @rdxhemadri

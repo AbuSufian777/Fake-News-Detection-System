@@ -6,7 +6,9 @@ with NousResearch/hermes-agent, OpenFactVerification (Loki), FactCircuit and
 open model tooling.
 
 This is an honest engineering review, not marketing. It separates what the
-repo already does well from what is still missing.
+repo already does well from what is still missing. See
+[`FLAGSHIP.md`](FLAGSHIP.md) for the 2026-12-21 comparison with flagship open
+source projects, out-of-the-box readiness, GitHub topics and contributor growth.
 
 > **Update 2026-12-20:** The P0 evaluation items below are now addressed: the
 > benchmark was rerun and published in `benchmark/REPORT.md` (2026-12-20),

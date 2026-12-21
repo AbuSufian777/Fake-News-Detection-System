@@ -2,8 +2,9 @@
 
 The default path is deterministic: file hashes, perceptual hash, metadata and
 C2PA Content Credentials. Optional detectors can be connected with
-``FND_MEDIA_DETECTOR_ENDPOINT`` (any HTTP service) or, for images, a Hugging
-Face image-classification model in ``FND_MEDIA_IMAGE_MODEL``.
+``FND_MEDIA_DETECTOR_ENDPOINT`` (any HTTP service) or a Hugging Face
+image-classification model in ``FND_MEDIA_IMAGE_MODEL``. The local image
+model also scores sampled video keyframes when FFmpeg is installed.
 
 The result reports where and how much media may be edited through optional
 ``regions``, ``timestamps`` and ``segments`` fields. Detectors that cannot
@@ -13,8 +14,14 @@ localize manipulation leave those fields empty instead of guessing.
 from __future__ import annotations
 
 import base64
+import contextlib
 import logging
 import mimetypes
+import os
+import re
+import shutil
+import subprocess
+import tempfile
 import threading
 from pathlib import Path
 
@@ -95,8 +102,46 @@ def _load_image_pipeline(model_name: str):
         return pipeline
 
 
-def _local_image_detector(data: bytes, model_name: str) -> dict:
-    """Run a Hugging Face image classifier and map labels to AI probability."""
+_AI_LABEL_TOKENS = {
+    "ai",
+    "aigc",
+    "artificial",
+    "deepfake",
+    "diffusion",
+    "fake",
+    "generated",
+    "synthetic",
+}
+_REAL_LABEL_TOKENS = {"authentic", "human", "natural", "photo", "real"}
+_LOCAL_VIDEO_FRAMES = 6
+
+
+def _label_tokens(label: str) -> set[str]:
+    return set(re.sub(r"[^a-z0-9]+", " ", (label or "").lower()).split())
+
+
+def _label_is_ai(label: str) -> bool:
+    """True when a classifier label names an AI or synthetic class."""
+    if _label_tokens(label) & _AI_LABEL_TOKENS:
+        return True
+    lowered = (label or "").lower()
+    return any(
+        phrase in lowered
+        for phrase in (
+            "ai-generated",
+            "ai_generated",
+            "ai generated",
+            "artificial intelligence",
+        )
+    )
+
+
+def _label_is_real(label: str) -> bool:
+    return bool(_label_tokens(label) & _REAL_LABEL_TOKENS)
+
+
+def _classify_image(data: bytes, model_name: str) -> dict:
+    """Run a Hugging Face image classifier and return a 0..1 AI score."""
     try:
         from PIL import Image  # noqa: PLC0415
     except Exception as exc:  # noqa: BLE001
@@ -117,27 +162,162 @@ def _local_image_detector(data: bytes, model_name: str) -> dict:
     for item in output:
         if not isinstance(item, dict):
             continue
-        label = str(item.get("label", "")).lower()
+        label = str(item.get("label", ""))
         score = float(item.get("score", 0.0))
-        if best is None or score > best.get("score", 0.0):
-            best = {"label": label, "score": score}
-        if any(token in label for token in ("ai", "fake", "artificial", "synthetic", "generated")):
+        if best is None or score > best["score"]:
+            best = {"label": label.lower(), "score": score}
+        if _label_is_ai(label):
             ai_score = max(ai_score or 0.0, score)
     if ai_score is None and best is not None:
         # Binary-like models often return two classes. Invert a "real" class.
-        if any(token in best["label"] for token in ("real", "human", "authentic", "photo")):
-            ai_score = 1.0 - best["score"]
-        else:
-            ai_score = best["score"]
+        ai_score = 1.0 - best["score"] if _label_is_real(best["label"]) else best["score"]
     if ai_score is None:
         return {"error": "model returned no usable label"}
-    probability = round(max(0.0, min(1.0, ai_score)) * 100.0, 1)
-    label = "AI-generated" if probability >= 70 else ("Human-created" if probability <= 35 else "Uncertain")
+    return {
+        "score": round(max(0.0, min(1.0, float(ai_score))), 4),
+        "raw": output[:5],
+    }
+
+
+def _probability_label(probability: float) -> str:
+    if probability >= 70:
+        return "AI-generated"
+    if probability <= 35:
+        return "Human-created"
+    return "Uncertain"
+
+
+def _local_image_detector(data: bytes, model_name: str) -> dict:
+    """Analyse one image and map the model score to a 0..100 AI likelihood."""
+    result = _classify_image(data, model_name)
+    if result.get("error"):
+        return result
+    probability = round(result["score"] * 100.0, 1)
     return {
         "method": f"Local image classifier ({model_name})",
         "ai_probability": probability,
-        "label": label,
-        "raw": output[:5],
+        "label": _probability_label(probability),
+        "raw": result.get("raw", []),
+    }
+
+
+def _format_timestamp(seconds: float) -> str:
+    whole = max(0, int(round(seconds)))
+    return f"{whole // 60:02d}:{whole % 60:02d}"
+
+
+def _frame_timestamps(duration: float | None, count: int) -> list[float]:
+    if duration and duration > 0:
+        step = duration / count
+        return [round(min(duration, (index + 0.5) * step), 2) for index in range(count)]
+    return [round(index * 5.0, 2) for index in range(count)]
+
+
+def _extract_video_frames(
+    data: bytes,
+    filename: str,
+    metadata: dict | None = None,
+    *,
+    max_frames: int = _LOCAL_VIDEO_FRAMES,
+    timeout: float = 10.0,
+) -> list[tuple[float, bytes]]:
+    """Sample JPEG keyframes from a video with FFmpeg. Returns ``[]`` on failure."""
+    if not shutil.which("ffmpeg"):
+        return []
+    duration = None
+    av = (metadata or {}).get("av") or {}
+    try:
+        duration = float(av.get("duration"))
+    except (TypeError, ValueError):
+        duration = None
+    timestamps = _frame_timestamps(duration, max_frames)
+    suffix = Path(filename or "").suffix or ".mp4"
+    frames: list[tuple[float, bytes]] = []
+    temp_name = ""
+    try:
+        with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as handle:
+            handle.write(data)
+            temp_name = handle.name
+        with tempfile.TemporaryDirectory() as temp_dir:
+            for index, timestamp in enumerate(timestamps):
+                frame_path = Path(temp_dir) / f"frame-{index}.jpg"
+                completed = subprocess.run(
+                    [
+                        "ffmpeg",
+                        "-v",
+                        "error",
+                        "-ss",
+                        f"{timestamp:.2f}",
+                        "-i",
+                        temp_name,
+                        "-frames:v",
+                        "1",
+                        "-vf",
+                        "scale=512:-2:force_original_aspect_ratio=decrease",
+                        "-q:v",
+                        "3",
+                        "-y",
+                        str(frame_path),
+                    ],
+                    capture_output=True,
+                    timeout=timeout,
+                    check=False,
+                )
+                if completed.returncode != 0 or not frame_path.is_file():
+                    continue
+                frame = frame_path.read_bytes()
+                if frame:
+                    frames.append((timestamp, frame))
+    except Exception as exc:  # noqa: BLE001 - frame sampling must not raise
+        logger.info("Video frame sampling failed: %s", exc)
+    finally:
+        if temp_name:
+            with contextlib.suppress(OSError):
+                os.unlink(temp_name)
+    return frames
+
+
+def _local_video_detector(
+    data: bytes, filename: str, model_name: str, metadata: dict | None = None
+) -> dict:
+    """Sample keyframes from a video and score each with a local image model."""
+    frames = _extract_video_frames(data, filename, metadata)
+    if not frames:
+        return {
+            "error": "could not extract video frames; install FFmpeg for local video detection"
+        }
+    scored: list[tuple[float, float]] = []
+    raw: list[dict] = []
+    for timestamp, frame in frames:
+        result = _classify_image(frame, model_name)
+        if result.get("error"):
+            continue
+        score = float(result["score"])
+        scored.append((timestamp, score))
+        raw.append({"timestamp": timestamp, "score": score})
+    if not scored:
+        return {"error": "model could not score the sampled video frames"}
+    span = 0.0
+    if len(frames) > 1:
+        span = max(0.0, frames[1][0] - frames[0][0])
+    timestamps = [
+        {
+            "start": _format_timestamp(max(0.0, timestamp - span / 2)),
+            "end": _format_timestamp(timestamp + span / 2),
+            "score": round(score, 3),
+            "frame_time": timestamp,
+        }
+        for timestamp, score in scored
+        if score >= 0.7
+    ]
+    probability = round(max(0.0, min(1.0, max(score for _, score in scored))) * 100.0, 1)
+    return {
+        "method": f"Local video keyframe classifier ({model_name}, {len(scored)} frames)",
+        "ai_probability": probability,
+        "label": _probability_label(probability),
+        "timestamps": timestamps,
+        "frames_analyzed": len(scored),
+        "raw": raw,
     }
 
 
@@ -250,6 +430,8 @@ def analyze_media(
             detector = _remote_detector(filename, data, media_type, settings)
         elif media_type == "image" and image_model:
             detector = _local_image_detector(data, image_model)
+        elif media_type == "video" and image_model:
+            detector = _local_video_detector(data, filename, image_model, metadata)
 
     ai_probability = None
     label = "Unknown"
@@ -275,7 +457,7 @@ def analyze_media(
     findings = _findings(media_type, c2pa, metadata, detector)
     notes = [
         "Hashes and metadata are deterministic. A missing C2PA manifest is common and is not proof of manipulation.",
-        "Visual, video and audio detectors are optional. Configure a detector for a machine-learning score.",
+        "Detectors are optional. Set FND_MEDIA_IMAGE_MODEL for local image and video keyframe checks, or configure a detector endpoint for audio and video.",
     ]
     if media_type == "video":
         notes.append("Video results can include timestamp intervals when the detector returns them.")

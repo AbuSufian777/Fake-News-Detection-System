@@ -1,0 +1,182 @@
+# Flagship readiness: gap review, discovery and contributor growth
+
+Review date: **2026-12-21**. Scope: the whole repository at version `0.2.0`.
+This review compares the project with flagship open-source projects and
+records what we have, what we shipped in this pass, and what is still missing.
+
+Projects used for comparison:
+
+- **Omarchy** (desktop setup): short README that links to a manual, one obvious
+  install path, releases with clear notes.
+- **Hermes Agent** (agent harness): first-screen install command, hosted docs,
+  provider-agnostic runtime, tools, sessions, prompt tiers, welcome workflow.
+- **Open-weight model releases** (Qwen, DeepSeek, Llama, SGLang/vLLM docs):
+  copy-paste quick start, hardware/memory table, model cards, held-out
+  evaluation, licence clarity, Docker one-liner.
+- **Linux kernel and mature OSS projects**: `CONTRIBUTING`, `CODEOWNERS`,
+  governance, maintainer roles, labels, security policy, release cadence.
+- **Agent harness projects** (OpenHands, Goose): ownership map, small scoped
+  issues, one logical change per PR, skills/playbooks, MCP.
+
+## 1. Gap table
+
+| Pattern | Flagship example | In this repo before | Gap | Done in this pass | Still next |
+| --- | --- | --- | --- | --- | --- |
+| First-screen install | Hermes, Qwen | venv + pip + `python app.py` | No single command | `scripts/quickstart.sh` (venv, deps, `.env`, start) | Signed installer if ever needed |
+| Terminal use | Hermes CLI, `vllm serve` | Brain CLI only | No check/media CLI | `python -m fnd check\|media\|version` | Batch JSONL mode (good first issue) |
+| Config just works | Most projects | `.env.example` says copy to `.env` | App never read `.env` | `load_dotenv()` in `fnd/config.py`; real env vars win; `FND_DISABLE_DOTENV` | — |
+| AI media out of the box | Model repos | Hashes/metadata/C2PA only | No bundled ML score; Pillow missing from ML deps; video unsupported locally | Pillow in `requirements-ml.txt`; image model + video keyframe scoring with FFmpeg; Docker ships FFmpeg | Audio detector wrapper and a published model card |
+| Demo | Omarchy, model cards | Browser heuristic demo, Colab, GIF | No hosted full-pipeline demo | — | Public full demo with free hosting |
+| README shape | Omarchy | Long README with deep docs linked | Good; keep target commands on first screen | Quick start, CLI, topics, contributor links | Translations and case studies |
+| Discovery (GitHub search) | Topics pages | — | Weak/outdated topics and description | 20 focused topics + better About text in `scripts/set_github_about.py`; keywords in `pyproject.toml` and `CITATION.cff`; Discussions enabled by script | Run the script once after push; ask for topic adds |
+| Contributor ladder | Kernel, Hermes | `CONTRIBUTING`, roadmap, labeler, welcome bot | No governance or roles | `GOVERNANCE.md`, `.github/CODEOWNERS` | Add 2-3 reviewers over time |
+| Good first issues | Hermes, Goose | Table in `ROADMAP.md` | Not opened as GitHub issues | `scripts/create_good_first_issues.sh` with 8 ready issues | Maintainer runs it and pins issues |
+| Security and trust | Linux, OSSF | `SECURITY.md`, private advisories | One stale line said "no authentication" | Fixed to match API keys; `.env` guidance | OpenSSF Scorecard workflow if wanted |
+| Releases and Docker | Qwen, SGLang | Release + GHCR workflows on `v*` tags | Manual changelog bumps | Makefile fact-check target; changelog updated | Tag a `v0.3.0` release after this pass |
+| Evaluations and model cards | Model cards | Benchmark, satire held-out, `docs/MODELS.md` | No model-card folder yet | — | `training/models/TEMPLATE.md` and cards (good first issue) |
+| Agent harness features | Hermes | Providers, tools, fallback, sessions, prompt tiers | Skills, MCP client, per-claim subagents, batch API | — | Follow the roadmap order |
+
+**Honest note:** repository topics and a clear README improve discovery inside
+GitHub search. GitHub does not document a ranking boost and no file or script
+can guarantee stars. Usefulness, fresh releases, real benchmarks and helpful
+maintainers bring users back.
+
+## 2. What "usable out of the box" means now
+
+```bash
+git clone https://github.com/rdxhemadri/Fake-News-Detection-System.git
+cd Fake-News-Detection-System
+./scripts/quickstart.sh --ml
+```
+
+- Creates `.venv`, installs the web app and local language models, copies
+  `.env.example` to `.env`, starts the server on `127.0.0.1:5000`.
+- `.env` is now read automatically by `python app.py` and `python -m fnd`.
+  Real environment variables win, so Docker, Compose and CI are unchanged.
+- Terminal checks need no browser:
+
+```bash
+python -m fnd check "The central bank left interest rates unchanged on Thursday."
+python -m fnd check --url https://example.com/news/story --json
+python -m fnd media photo.jpg --json
+```
+
+- **AI-generated image and video check:** install `requirements-ml.txt` and
+  set `FND_MEDIA_IMAGE_MODEL=OwensLab/commfor-model-384`. Images are scored
+  directly. Videos sample up to six keyframes with FFmpeg and report the peak
+  score plus flagged `timestamps`. Without FFmpeg the deterministic checks
+  still run and the report says why.
+- **Docker:** the image now includes FFmpeg, the Redis client and Pillow, so
+  Compose and the GHCR image support the same media path.
+- **Free, keyed and local defaults stay the same.** No key is required.
+
+## 3. GitHub discovery: About text and topics
+
+GitHub repository search matches **name, description and topics** by default.
+README text is only searched with `in:readme`. Put the same intent words in the
+About line, README and topics.
+
+Topics set by the script (max 20, lowercase, hyphenated):
+
+```text
+fake-news-detection, misinformation, disinformation, fact-checking,
+deepfake-detection, ai-generated-text-detection, ai-generated-images,
+image-forensics, media-forensics, synthetic-media-detection, aigc-detection,
+audio-deepfake-detection, content-provenance, c2pa, osint, python, flask,
+huggingface, machine-learning, docker
+```
+
+Apply them with the script (also enables Pages and Discussions):
+
+```bash
+python scripts/set_github_about.py
+# Needs GITHUB_USERNAME and a GITHUB_TOKEN with repo scope, or use the prompts.
+```
+
+Or with the GitHub CLI:
+
+```bash
+gh repo edit rdxhemadri/Fake-News-Detection-System \
+  --description "Open-source fake news and AI-media detector: claim-level fact-checking, satire, clickbait and AI-text signals, image/video/audio provenance checks, audit trail, API, CLI and Docker." \
+  --add-topic fake-news-detection --add-topic misinformation \
+  --add-topic disinformation --add-topic fact-checking \
+  --add-topic deepfake-detection --add-topic ai-generated-text-detection \
+  --add-topic ai-generated-images --add-topic image-forensics \
+  --add-topic media-forensics --add-topic synthetic-media-detection \
+  --add-topic aigc-detection --add-topic audio-deepfake-detection \
+  --add-topic content-provenance --add-topic c2pa --add-topic osint \
+  --add-topic python --add-topic flask --add-topic huggingface \
+  --add-topic machine-learning --add-topic docker
+```
+
+## 4. Bringing in new and experienced contributors
+
+In the repo now:
+
+- [`GOVERNANCE.md`](../GOVERNANCE.md): roles, decisions, releases, recognition
+  and how to become a reviewer or maintainer.
+- [`.github/CODEOWNERS`](../.github/CODEOWNERS): review requests route to the
+  owner for each area.
+- Area labels on pull requests (`.github/labeler.yml`), a welcome bot for first
+  issues and PRs, issue forms, `SUPPORT.md`, `SECURITY.md`, `CITATION.cff`,
+  Codespaces dev container and `make check`.
+- `ROADMAP.md` with an ownership map and a scoped good-first-issue table.
+- `scripts/create_good_first_issues.sh`: creates 8 good-first issues with
+  labels, bodies and file pointers in one command.
+
+Maintainer checklist after pushing this pass:
+
+1. Run `bash scripts/create_good_first_issues.sh` (needs `gh auth login`).
+   Pin the 3 best issues or open them as a GitHub Project.
+2. Run `python scripts/set_github_about.py` to set About, 20 topics, Pages and
+   Discussions.
+3. Tag a release (`git tag v0.3.0 && git push origin v0.3.0`) so the Release
+   and GHCR workflows publish notes and a fresh image.
+4. Open a monthly "benchmark run" issue where contributors post one new result
+   or one labelled row. Credit them in the release notes.
+5. Ask 5 fact-checkers or researchers for one labelled row or one failure case
+   each; add short write-ups under `docs/case-studies/`.
+6. Label a second and third reviewer from regular contributors (see
+   `GOVERNANCE.md`).
+
+Good places for experienced contributors:
+
+- NLI stance default and multilingual routing.
+- Calibration (ECE/Brier) and model cards.
+- Audio detector wrapper (`pellav2` / AASIST) behind the media contract.
+- MCP client, skills/playbooks and per-claim subagents in the brain.
+- Batch API, durable webhook retries and a full hosted demo.
+
+## 5. Priority gaps still open
+
+### P0 — do next
+
+- [ ] Run the topics/About script and the good-first-issue script once.
+- [ ] Tag and publish a fresh release with the GHCR image.
+- [ ] Hosted full-pipeline demo on free infrastructure.
+- [ ] Calibration on the benchmark; publish ECE/Brier.
+- [ ] Evidence snapshots (URL, time, SHA-256) in audit bundles.
+
+### P1 — newsroom features
+
+- [ ] Audio deepfake detector wrapper and keyframe model card.
+- [ ] Batch API (`fnd` CLI `--jsonl` and HTTP endpoint).
+- [ ] Durable webhook retry queue.
+- [ ] Multilingual UI strings and language routing.
+- [ ] Chrome/Edge/Firefox extension listings.
+
+### P2 — ecosystem and scale
+
+- [ ] Model cards and reproducible notebooks for every fine-tuned checkpoint.
+- [ ] Leaderboard / community benchmark runs and case studies.
+- [ ] Usage dashboard and per-key quotas.
+- [ ] OpenSSF Scorecard and signed releases.
+
+## 6. Related documents
+
+- [`REVIEW.md`](REVIEW.md): technical gaps and newsroom readiness review.
+- [`MODELS.md`](MODELS.md): default, free upgrade and ideal models, pairings and
+  training phases.
+- [`../ROADMAP.md`](../ROADMAP.md): public plan and good first issues.
+- [`../GOVERNANCE.md`](../GOVERNANCE.md): roles, decisions and releases.
+- [`../CONTRIBUTING.md`](../CONTRIBUTING.md): setup, rules and where to start.

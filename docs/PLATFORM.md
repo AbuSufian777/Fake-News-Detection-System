@@ -281,14 +281,16 @@ The media route already returns deterministic data: SHA-256, perceptual hash for
 
 For a machine-learning score, choose one free option:
 
-### Local open-source image model
+### Local open-source image model (images and video keyframes)
 
 ```bash
-pip install -r requirements-ml.txt
-export FND_MEDIA_IMAGE_MODEL="your-hf-image-classification-model"
+pip install -r requirements-ml.txt          # includes Pillow
+export FND_MEDIA_IMAGE_MODEL=OwensLab/commfor-model-384
 ```
 
 Pick an open Hugging Face model whose labels include AI/fake/synthetic and real/human classes. The app maps the labels to a 0..100 AI likelihood. It does not claim region-level localization unless the model returns it.
+
+For **video**, install FFmpeg (`apt install ffmpeg` or `brew install ffmpeg`) and set the same `FND_MEDIA_IMAGE_MODEL`. The app samples up to six keyframes with `ffmpeg`, scores each frame, reports the peak 0..100 AI likelihood and adds `manipulation.timestamps` for frames at or above 0.7. Without FFmpeg the report says so and the deterministic checks still run. This is a screen for suspicious clips, not proof of manipulation.
 
 ### Self-hosted open-source media detector
 
@@ -450,7 +452,7 @@ The response keeps `label`, `confidence`, `reason`, `method`, `evidence`, `trail
 | --- | --- | --- |
 | Laya / Kev System 1 models | Large model files; the app keeps the offline demo light | Start the open-source Laya or Kev server locally and set `FND_DECISION_ENDPOINT` |
 | System 2 agent | Needs a model server and adds latency | Install Ollama, `ollama pull qwen3`, set `FND_ENABLE_AGENT=true` |
-| Video/audio deepfake model | Large dependencies and models | Self-host an open model behind `FND_MEDIA_DETECTOR_ENDPOINT` |
+| Video/audio deepfake model | Large dependencies and models | Install FFmpeg and set `FND_MEDIA_IMAGE_MODEL` for video keyframes; self-host an audio or video model behind `FND_MEDIA_DETECTOR_ENDPOINT` |
 | Reverse-image search | No free keyless API with stable terms | Use a self-hosted or open service and add it as a detector or service |
 | WHOIS domain age | Optional package and registry rate limits | `pip install python-whois` |
 | C2PA signatures | Optional package | `pip install c2pa-python` |

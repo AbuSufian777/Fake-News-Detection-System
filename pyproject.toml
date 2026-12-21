@@ -10,7 +10,21 @@ readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
 authors = [{ name = "rdxhemadri" }]
-keywords = ["fake-news", "nlp", "roberta", "flask", "fact-checking", "misinformation", "ai-detection", "osint"]
+keywords = [
+    "fake-news-detection",
+    "misinformation",
+    "disinformation",
+    "fact-checking",
+    "deepfake-detection",
+    "media-forensics",
+    "ai-generated-text-detection",
+    "content-provenance",
+    "c2pa",
+    "osint",
+    "nlp",
+    "roberta",
+    "flask",
+]
 classifiers = [
     "Programming Language :: Python :: 3",
     "Framework :: Flask",
