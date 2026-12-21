@@ -42,6 +42,21 @@ def test_settings_from_env_reads_dotenv_file(tmp_path, monkeypatch):
         os.environ.pop("FND_PORT", None)
 
 
+def test_dotenv_falls_back_to_working_directory(tmp_path, monkeypatch):
+    monkeypatch.delenv("FND_DISABLE_DOTENV", raising=False)
+    monkeypatch.delenv("FND_CWD_DOTENV", raising=False)
+    monkeypatch.setattr(config, "DOTENV_PATH", tmp_path / "missing.env")
+    work = tmp_path / "work"
+    work.mkdir()
+    (work / ".env").write_text("FND_CWD_DOTENV=yes\n", encoding="utf-8")
+    monkeypatch.chdir(work)
+    try:
+        loaded = load_dotenv()
+        assert loaded == {"FND_CWD_DOTENV": "yes"}
+    finally:
+        os.environ.pop("FND_CWD_DOTENV", None)
+
+
 def test_dotenv_can_be_disabled(tmp_path, monkeypatch):
     monkeypatch.setenv("FND_DISABLE_DOTENV", "1")
     env_file = tmp_path / ".env"

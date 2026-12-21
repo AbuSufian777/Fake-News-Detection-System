@@ -94,3 +94,19 @@ def test_cli_media_missing_file_returns_error(tmp_path, capsys):
 def test_cli_version(capsys):
     assert cli.main(["version"]) == 0
     assert capsys.readouterr().out.startswith("fnd ")
+
+
+def test_cli_serve_starts_the_app(monkeypatch, capsys):
+    import fnd.app as app_module
+
+    calls = []
+
+    class FakeApp:
+        def run(self, **kwargs):
+            calls.append(kwargs)
+
+    monkeypatch.setattr(app_module, "create_app", lambda _settings: FakeApp())
+    assert cli.main(["serve", "--host", "127.0.0.2", "--port", "5999"]) == 0
+    output = capsys.readouterr().out
+    assert "http://127.0.0.2:5999" in output
+    assert calls == [{"host": "127.0.0.2", "port": 5999, "debug": False}]

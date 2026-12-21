@@ -62,10 +62,15 @@ python -m fnd media photo.jpg --json
 ```
 
 - **AI-generated image and video check:** install `requirements-ml.txt` and
-  set `FND_MEDIA_IMAGE_MODEL=OwensLab/commfor-model-384`. Images are scored
-  directly. Videos sample up to six keyframes with FFmpeg and report the peak
-  score plus flagged `timestamps`. Without FFmpeg the deterministic checks
-  still run and the report says why.
+  set `FND_MEDIA_IMAGE_MODEL=Organika/sdxl-detector` (or the permissive
+  `umm-maybe/AI-image-detector`). Images are scored directly. Videos sample up
+  to six lossless PNG keyframes with FFmpeg and report the peak score plus
+  flagged `timestamps`. Lossless frames matter: with JPEG frames the same real
+  photo scored 86.8% AI, while PNG frames scored 21.6% (Human). Without FFmpeg
+  the deterministic checks still run and the report says why.
+- **Verified locally:** a real photo and an AI-generated image scored 0.1% and
+  100.0% AI; videos made from them scored 22.0% (Human) and 100.0% with 6
+  frames. This is a smoke test, not an accuracy claim.
 - **Docker:** the image now includes FFmpeg, the Redis client and Pillow, so
   Compose and the GHCR image support the same media path.
 - **Free, keyed and local defaults stay the same.** No key is required.
@@ -92,6 +97,11 @@ Apply them with the script (also enables Pages and Discussions):
 python scripts/set_github_about.py
 # Needs GITHUB_USERNAME and a GITHUB_TOKEN with repo scope, or use the prompts.
 ```
+
+**Applied on 2026-12-21:** the description, homepage, 20 topics and Discussions
+are live on `rdxhemadri/Fake-News-Detection-System`. Topics need the dedicated
+`PUT /repos/{repo}/topics` endpoint. The script now does this because a plain
+repository PATCH returned success but left the topic list empty.
 
 Or with the GitHub CLI:
 
@@ -121,22 +131,36 @@ In the repo now:
   issues and PRs, issue forms, `SUPPORT.md`, `SECURITY.md`, `CITATION.cff`,
   Codespaces dev container and `make check`.
 - `ROADMAP.md` with an ownership map and a scoped good-first-issue table.
-- `scripts/create_good_first_issues.sh`: creates 8 good-first issues with
-  labels, bodies and file pointers in one command.
+- `scripts/create_good_first_issues.sh` (wrapper for
+  `scripts/create_good_first_issues.py`): creates 8 good-first issues with
+  labels, bodies and file pointers through the GitHub API, needs no `gh`, skips
+  existing titles and supports `--dry-run`.
+- `docs/LAUNCH.md`: launch and growth kit with ready-to-paste posts, channels,
+  rules and cadence. `docs/assets/social-preview.png` is the 1280×640 GitHub
+  social preview image.
+- Installable package (`pip install .`): adds the `fnd` command (`fnd serve`,
+  `fnd check`, `fnd media`) and ships `fnd.brain`, templates, static files and
+  the satire model in the wheel.
 
-Maintainer checklist after pushing this pass:
+Maintainer checklist:
 
-1. Run `bash scripts/create_good_first_issues.sh` (needs `gh auth login`).
-   Pin the 3 best issues or open them as a GitHub Project.
-2. Run `python scripts/set_github_about.py` to set About, 20 topics, Pages and
-   Discussions.
-3. Tag a release (`git tag v0.3.0 && git push origin v0.3.0`) so the Release
-   and GHCR workflows publish notes and a fresh image.
-4. Open a monthly "benchmark run" issue where contributors post one new result
-   or one labelled row. Credit them in the release notes.
-5. Ask 5 fact-checkers or researchers for one labelled row or one failure case
+1. ~~Run the good-first-issue script.~~ **Done 2026-12-21:** issues #4–#11 are
+   open with `good first issue` and `help wanted`. Pin the 3 best issues or
+   open them as a GitHub Project.
+2. ~~Run the topics/About script.~~ **Done 2026-12-21:** About, 20 topics, Pages
+   and Discussions are live.
+3. Upload `docs/assets/social-preview.png` in **Settings → General → Social
+   preview**.
+4. Publish the package to PyPI (`python -m build && twine upload dist/*`, or
+   trusted publishing) so `pip install fake-news-detection-system` works.
+5. Tag a release (`git tag v0.3.0 && git push origin main --tags`) so the
+   Release and GHCR workflows publish notes and a fresh image.
+6. Follow `docs/LAUNCH.md` for the day-one posts, then open a monthly
+   "benchmark run" issue where contributors post one new result or one labelled
+   row. Credit them in the release notes.
+7. Ask 5 fact-checkers or researchers for one labelled row or one failure case
    each; add short write-ups under `docs/case-studies/`.
-6. Label a second and third reviewer from regular contributors (see
+8. Label a second and third reviewer from regular contributors (see
    `GOVERNANCE.md`).
 
 Good places for experienced contributors:
@@ -151,7 +175,9 @@ Good places for experienced contributors:
 
 ### P0 — do next
 
-- [ ] Run the topics/About script and the good-first-issue script once.
+- [x] Run the topics/About script and the good-first-issue script once.
+- [x] Open 8 good-first issues (#4–#11) with labels and file pointers.
+- [ ] Upload `docs/assets/social-preview.png` and publish the package to PyPI.
 - [ ] Tag and publish a fresh release with the GHCR image.
 - [ ] Hosted full-pipeline demo on free infrastructure.
 - [ ] Calibration on the benchmark; publish ECE/Brier.
@@ -174,6 +200,7 @@ Good places for experienced contributors:
 
 ## 6. Related documents
 
+- [`LAUNCH.md`](LAUNCH.md): launch checklist, ready-to-paste posts, communities and cadence.
 - [`REVIEW.md`](REVIEW.md): technical gaps and newsroom readiness review.
 - [`MODELS.md`](MODELS.md): default, free upgrade and ideal models, pairings and
   training phases.

@@ -5,6 +5,7 @@ Examples::
     python -m fnd check "The central bank left interest rates unchanged on Thursday."
     python -m fnd check --url https://example.com/story --json
     python -m fnd media photo.jpg --json
+    python -m fnd serve
     python -m fnd version
 """
 
@@ -122,6 +123,20 @@ def _cmd_media(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_serve(args: argparse.Namespace) -> int:
+    from .app import create_app  # noqa: PLC0415 - keep CLI start fast
+
+    settings = Settings.from_env()
+    if args.host:
+        settings = replace(settings, host=args.host)
+    if args.port:
+        settings = replace(settings, port=args.port)
+    app = create_app(settings)
+    print(f"Starting Fake News Detection System on http://{settings.host}:{settings.port}")
+    app.run(host=settings.host, port=settings.port, debug=settings.debug)
+    return 0
+
+
 def _cmd_version(_args: argparse.Namespace) -> int:
     print(f"fnd {__version__}")
     return 0
@@ -145,6 +160,11 @@ def build_parser() -> argparse.ArgumentParser:
     analyze.add_argument("file", help="Path to the media file")
     analyze.add_argument("--json", action="store_true", help="Print the full JSON result")
     analyze.set_defaults(handler=_cmd_media)
+
+    serve = subparsers.add_parser("serve", help="Start the web app and API")
+    serve.add_argument("--host", default="", help="Bind address (default: FND_HOST or 127.0.0.1)")
+    serve.add_argument("--port", type=int, default=0, help="Port (default: FND_PORT or 5000)")
+    serve.set_defaults(handler=_cmd_serve)
 
     version = subparsers.add_parser("version", help="Print the version")
     version.set_defaults(handler=_cmd_version)

@@ -8,4 +8,11 @@ tests
 data
 *.pkl
 .env
+.env.*
+!.env.example
 README.md
+.cache
+*.egg-info
+build
+dist
+audit

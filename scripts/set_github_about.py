@@ -84,6 +84,7 @@ def _api_request(
     *,
     method: str = "GET",
     payload: dict | None = None,
+    accept: str = "application/vnd.github+json",
 ) -> dict:
     data = json.dumps(payload).encode("utf-8") if payload is not None else None
     request = urllib.request.Request(
@@ -92,7 +93,7 @@ def _api_request(
         method=method,
         headers={
             "Authorization": f"token {token}",
-            "Accept": "application/vnd.github+json",
+            "Accept": accept,
             "Content-Type": "application/json",
             "User-Agent": "fnd-metadata-script",
         },
@@ -100,6 +101,22 @@ def _api_request(
     with urllib.request.urlopen(request, timeout=30) as response:
         body = response.read().decode("utf-8")
         return json.loads(body) if body else {}
+
+
+def _set_topics(repo: str, token: str) -> list[str]:
+    """Set About topics with the dedicated endpoint.
+
+    A repository PATCH accepts ``topics`` but GitHub can ignore it. The
+    dedicated topics endpoint always updates the About sidebar.
+    """
+    data = _api_request(
+        f"https://api.github.com/repos/{repo}/topics",
+        token,
+        method="PUT",
+        payload={"names": TOPICS},
+        accept="application/vnd.github.mercy-preview+json",
+    )
+    return list(data.get("names", TOPICS))
 
 
 def _enable_pages(repo: str, token: str) -> None:
@@ -142,7 +159,6 @@ def main() -> int:
     payload = {
         "description": DESCRIPTION,
         "homepage": demo_url,
-        "topics": TOPICS,
         "has_issues": True,
         "has_wiki": False,
         "has_discussions": True,
@@ -166,7 +182,17 @@ def main() -> int:
     print(f"Updated {data.get('full_name')}")
     print(f"  description: {data.get('description')}")
     print(f"  homepage:    {data.get('homepage')}")
-    print(f"  topics:      {', '.join(data.get('topics', []))}")
+
+    try:
+        topics = _set_topics(repo, token)
+    except urllib.error.HTTPError as exc:
+        body = exc.read().decode("utf-8", errors="replace")
+        print(f"Topics API error {exc.code}: {body}", file=sys.stderr)
+        return 1
+    except Exception as exc:  # noqa: BLE001
+        print(f"Topics request failed: {exc}", file=sys.stderr)
+        return 1
+    print(f"  topics:      {', '.join(topics)}")
 
     enable_pages = os.environ.get("ENABLE_PAGES", "true").strip().lower()
     if enable_pages not in {"0", "false", "no", "off"}:

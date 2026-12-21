@@ -30,6 +30,12 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Deep review report (`docs/REVIEW.md`) with gaps, priorities, Hermes comparison and a newsroom-scale backlog.
 - Contributor onboarding: `ROADMAP.md` with good first issues and an ownership map, PR area labeler (`.github/labeler.yml`, `.github/workflows/labeler.yml`) and first-contributor welcome workflow (`.github/workflows/welcome.yml`).
 
+- Installable package: `pip install .` installs the `fnd` console command, adds `fnd serve`, ships `fnd.brain`, templates, static files and the satire model in the wheel, and uses `fnd/resources.py` to find assets in a checkout or an installed wheel. `gunicorn` and `Pillow` are in the package metadata.
+- `docs/LAUNCH.md` launch and growth kit (ready-to-paste Show HN, Reddit, Product Hunt and DEV posts, awesome-list guidance, cadence) and `docs/assets/social-preview.png` (1280×640) for the GitHub social preview.
+- `scripts/create_good_first_issues.py` (called by `scripts/create_good_first_issues.sh`) creates the 8 good-first issues through the GitHub API without `gh`, skips existing titles, and supports `--dry-run`. Tests cover the issue list, the topics endpoint and package metadata.
+- `fnd serve [--host HOST] [--port PORT]` starts the web app and API from the CLI.
+- `scripts/media_smoke.py` (and `make media-smoke`): reproducible real-file smoke test. It downloads a real photo and an AI image, builds a 6-second video from each with FFmpeg, and checks that `python -m fnd media` scores all four files with a local model.
+
 ### Changed
 
 - Satire model retrained: held-out accuracy 0.958, precision 1.000, recall 0.917 and F1 0.957 with 0 false positives (was 0.875 accuracy, 1.000 precision, 0.750 recall, 0.857 F1 with 0 false positives). On the 2,862-item headline test split: 0.849 accuracy, 0.847 precision, 0.834 recall, 0.841 F1, ROC AUC 0.929. Threshold is 0.510 (validation only). The real benchmark item R09 is no longer flagged as satire (score 0.33) and no real benchmark item is flagged as satire by the gate.
@@ -40,6 +46,12 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - `provenance.fact_check_lookup` now accepts a local ClaimReview index path and uses the index first. The brain `web_search` tool and `check_domain` tool use the local index and CRED-1 reputation too.
 - README, `.env.example`, `CONTRIBUTING.md`, `docs/PLATFORM.md` and `docs/BRAIN.md` document the new signals, routes and free training options.
 
+- `scripts/set_github_about.py` now sets About topics with the dedicated `PUT /repos/{repo}/topics` endpoint. A repository PATCH accepted `topics` but GitHub ignored it, so the About sidebar stayed empty.
+- Video keyframes are now lossless PNG files (downscaled only above 1280 px) instead of JPEG q3. A real-photo video scored 86.8% AI with JPEG frames and 21.6% (Human) with PNG frames using `Organika/sdxl-detector`.
+- Image model guidance now points to models that load with the transformers `image-classification` pipeline: `Organika/sdxl-detector` (CC BY-NC 3.0) and `umm-maybe/AI-image-detector` (CC BY 4.0). `OwensLab/commfor-model-384` is a custom PyTorch model, so docs now list it behind `FND_MEDIA_DETECTOR_ENDPOINT` instead of `FND_MEDIA_IMAGE_MODEL`.
+- `.dockerignore` now also excludes `.env.*` (while keeping `.env.example`), build output, caches and audit data.
+- README, `.env.example`, `ROADMAP.md`, `docs/PLATFORM.md`, `docs/MODELS.md`, `docs/FREE_MODELS.md`, `docs/FLAGSHIP.md` and `training/README.md` use the tested model names and link the launch kit.
+
 ### Fixed
 
 - `SECURITY.md` no longer says the app has no authentication; it now documents optional `FND_API_KEYS` and open HTML form routes.
@@ -48,6 +60,11 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Auto-detection now uses `FND_BRAIN_BASE_URL` (or `brain_base_url`) as a custom endpoint when no provider is set. This also works when no model is set.
 - The brain modules use `datetime.timezone.utc` instead of `datetime.UTC`, so the test suite passes on Python 3.10 again.
 - The version is now `0.2.0` in `pyproject.toml`, `fnd/__init__.py`, `CITATION.cff`, `extension/manifest.json`, the README example, the issue templates and the release workflow default. The old `[2.1.0]`, `[2.0.0]` and `[1.0.0]` changelog sections were removed.
+
+- `.env.example` had a stray `[TEMPLATE]` first line, which broke the first setting when copied to `.env`. Removed.
+- `fnd` package metadata listed only `fnd`, so a built wheel omitted `fnd.brain`, templates, static files and the satire model. The wheel is now complete and tested by installing it in a clean virtual environment.
+- Local image scoring no longer treats JPEG recompression artifacts as strong AI evidence for video keyframes.
+- `scripts/create_good_first_issues.sh` needed the GitHub CLI and created duplicates on every run; it now uses the API, needs only Python 3 and skips existing issues.
 
 ## [0.2.0] - 2026-12-19
 

@@ -1,4 +1,4 @@
-.PHONY: help install install-ml install-platform run dev test lint format check hooks train factcheck-index docker clean
+.PHONY: help install install-ml install-platform run dev test lint format check hooks train media-smoke factcheck-index docker clean
 
 DB ?= data/factcheck.db
 
@@ -14,6 +14,7 @@ help:
 	@echo "check       Run lint and tests"
 	@echo "hooks       Install the optional git pre-commit hook"
 	@echo "train       Train the fallback model (DATA=path/to/news.csv)"
+	@echo "media-smoke Run real image and video scoring with FFmpeg and a local model"
 	@echo "factcheck-index  Build the local ClaimReview index (DB=data/factcheck.db)"
 	@echo "docker      Build the Docker image"
 	@echo "clean       Remove caches"
@@ -50,6 +51,9 @@ hooks:
 
 train:
 	python train.py --data $(DATA) --download-nltk
+
+media-smoke:
+	python scripts/media_smoke.py
 
 factcheck-index:
 	python scripts/build_factcheck_db.py --download --db $(DB)

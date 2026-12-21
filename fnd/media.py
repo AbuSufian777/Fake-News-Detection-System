@@ -221,7 +221,11 @@ def _extract_video_frames(
     max_frames: int = _LOCAL_VIDEO_FRAMES,
     timeout: float = 10.0,
 ) -> list[tuple[float, bytes]]:
-    """Sample JPEG keyframes from a video with FFmpeg. Returns ``[]`` on failure."""
+    """Sample lossless PNG keyframes from a video with FFmpeg. Returns ``[]`` on failure.
+
+    JPEG recompression can push some image classifiers to high false AI scores,
+    so frames stay lossless and are only downscaled when wider than 1280 px.
+    """
     if not shutil.which("ffmpeg"):
         return []
     duration = None
@@ -240,7 +244,7 @@ def _extract_video_frames(
             temp_name = handle.name
         with tempfile.TemporaryDirectory() as temp_dir:
             for index, timestamp in enumerate(timestamps):
-                frame_path = Path(temp_dir) / f"frame-{index}.jpg"
+                frame_path = Path(temp_dir) / f"frame-{index}.png"
                 completed = subprocess.run(
                     [
                         "ffmpeg",
@@ -253,9 +257,7 @@ def _extract_video_frames(
                         "-frames:v",
                         "1",
                         "-vf",
-                        "scale=512:-2:force_original_aspect_ratio=decrease",
-                        "-q:v",
-                        "3",
+                        "scale='min(1280,iw)':-2",
                         "-y",
                         str(frame_path),
                     ],
@@ -423,6 +425,7 @@ def analyze_media(
     phash = provenance.perceptual_hash(data) if media_type == "image" else None
 
     detector: dict | None = None
+    local_probability = False
     if settings is not None and not offline:
         endpoint = getattr(settings, "media_detector_endpoint", "")
         image_model = getattr(settings, "media_image_model", "")
@@ -430,8 +433,10 @@ def analyze_media(
             detector = _remote_detector(filename, data, media_type, settings)
         elif media_type == "image" and image_model:
             detector = _local_image_detector(data, image_model)
+            local_probability = True
         elif media_type == "video" and image_model:
             detector = _local_video_detector(data, filename, image_model, metadata)
+            local_probability = True
 
     ai_probability = None
     label = "Unknown"
@@ -441,9 +446,12 @@ def analyze_media(
         method = detector.get("method") or "External detector"
         raw_probability = detector.get("ai_probability")
         if isinstance(raw_probability, (int, float)):
-            if raw_probability <= 1.0:
-                raw_probability *= 100.0
-            ai_probability = round(max(0.0, min(100.0, float(raw_probability))), 1)
+            value = float(raw_probability)
+            # Local detectors already return 0..100. Only a remote detector
+            # may send a 0..1 fraction (legacy contract).
+            if not local_probability and 0.0 <= value <= 1.0:
+                value *= 100.0
+            ai_probability = round(max(0.0, min(100.0, value)), 1)
         label = detector.get("label") or (
             "AI-generated"
             if ai_probability is not None and ai_probability >= 70

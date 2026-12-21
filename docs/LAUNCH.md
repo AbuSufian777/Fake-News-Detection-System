@@ -1,0 +1,149 @@
+# Launch and growth kit
+
+Research date: **2026-12-21**. This file turns the plan in
+[`FLAGSHIP.md`](FLAGSHIP.md) into a short checklist and ready-to-paste text.
+The goal is simple: a person who reads one post should be able to try the tool,
+and a developer who likes it should know how to help.
+
+## What is already live
+
+- Repository About text, homepage (GitHub Pages demo) and 20 topics. Updated
+  with `python scripts/set_github_about.py`. The script uses the dedicated
+  topics endpoint because a plain repository PATCH did not save topics.
+- Discussions enabled. Issue forms, pull request template, area labels and a
+  welcome message for first-time contributors.
+- 8 good-first issues with the labels `good first issue` and `help wanted`.
+  `scripts/create_good_first_issues.sh` is idempotent (it skips existing
+  titles) and needs only Python 3 and a GitHub token, not `gh`.
+- Installable package: `pip install .` adds the `fnd` command and puts
+  templates, static files, the satire model and `fnd.brain` in the wheel.
+
+## What still needs the maintainer
+
+1. Upload [`docs/assets/social-preview.png`](assets/social-preview.png) in
+   **Settings → General → Social preview** (1280 × 640).
+2. Publish the package to PyPI, so `pip install fake-news-detection-system`
+   works. The project name is free (checked 2026-12-21). Exact commands:
+
+   ```bash
+   python -m pip install build twine
+   python -m build
+   twine check dist/*
+   twine upload dist/*     # username: __token__ ; password: your PyPI API token
+   ```
+
+   Create the token at <https://pypi.org/manage/account/token/> (scope:
+   project `fake-news-detection-system`, or first upload with an account
+   token). You can also use trusted publishing later. After the first upload,
+   add the PyPI badge to the README.
+3. Cut a release: update the version files, run `git tag v0.3.0`, then
+   `git push origin main --tags`. The Release and Docker workflows publish
+   notes and a fresh GHCR image.
+4. Post the launch texts below. Do not ask for upvotes or comments. Answer
+   questions in the thread for the first few hours.
+
+## Day-one launch posts
+
+Post where the audience is. Adapt the wording to the community and follow its
+rules. These are drafts. No post guarantees reach.
+
+### Show HN (https://news.ycombinator.com/showhn.html)
+
+Title: `Show HN: Open-source fake news and AI-media detector that runs locally`
+
+First comment:
+
+> I built this because most "fake news detector" demos are one classifier and
+> one accuracy number. This app keeps the checks separate: claim evidence from
+> trusted outlets and fact-checkers, a satire gate, a separate AI-text signal,
+> a separate clickbait signal, image/video/audio provenance, and a signed
+> audit trail. It runs locally with no API key by default. Hosted models are
+> optional and use your own key.
+>
+> The 50-item benchmark is public, including the misses and the cases where
+> RoBERTa was 100% confident and wrong. A verdict is a hint, not the truth.
+>
+> Try the browser demo (no backend): https://rdxhemadri.github.io/Fake-News-Detection-System/
+> Run it: `docker run --rm -p 5000:5000 ghcr.io/rdxhemadri/fake-news-detection-system:latest`
+> Code: https://github.com/rdxhemadri/Fake-News-Detection-System
+>
+> Feedback I want most: false positives on real news, and which language or
+> region to add next.
+
+### Reddit
+
+Use a subreddit where the tool solves a real problem, for example
+r/opensource, r/LocalLLaMA, r/selfhosted, r/misinformation or a fact-checking
+community. Read the subreddit rules first. Many remove plain announcements.
+Write a short post with one real example and say that you are the author.
+
+Title idea: `I made a local-first fake-news + AI-media checker (open source, MIT)`
+
+Body points:
+
+- What it does in two sentences.
+- One real example with the method and evidence shown.
+- One honest limitation (style-based verdicts are not truth).
+- How to run: `pip install .` or `./scripts/quickstart.sh --ml`.
+- Ask for one labelled benchmark row or one failure case.
+
+### Product Hunt
+
+Name: Fake News Detection System
+Tagline: Check news claims, AI text and media locally with an audit trail.
+First comment: reuse the Show HN comment. Reply to every comment.
+
+### DEV Community, Hashnode or Medium
+
+Write one technical article, not an advertisement. Suggested title:
+`Why a fake news detector should show its evidence (and its mistakes)`
+
+Outline:
+
+1. The problem: one classifier is not verification.
+2. The pipeline: satire gate, claims, evidence, wording model, separate
+   signals.
+3. The 50-item benchmark: what failed, including confident mistakes.
+4. How the media check works, and why video frames are lossless PNG.
+5. How to run it and how to add a labelled row.
+
+### Directories and awesome lists
+
+Submit only after you have read the rules and the project has a tagged
+release.
+
+- OpenAlternative, LibHunt and self-hosted directories: submit the repository
+  and the live demo.
+- Awesome lists: search for a list that fits before you send a pull request.
+  - `awesome-selfhosted`: check the licence, release age and install rules.
+  - `awesome-osint`, privacy lists and fact-checking or misinformation lists.
+  - `awesome-python` is for general Python libraries; check fit before sending.
+- Write a short pull request body: one sentence on the project, the demo link
+  and why it fits that list. Do not open requests for lists where it does not
+  fit.
+
+### Newsletters, communities and mentions
+
+- Send a two-line note to open-source and data-journalism newsletters.
+- Share benchmark updates, not only launches. A new held-out result or a fixed
+  failure is a useful post.
+- Watch for people asking "how do I check if this image or article is AI?" and
+  answer the question first. Link the tool only when it is relevant.
+- Ask 3–5 fact-checkers or researchers for one labelled row or one failure
+  case, then credit them in the changelog and release notes.
+
+## Ongoing cadence
+
+- One release every 4–6 weeks with clear notes.
+- A monthly benchmark issue where anyone can post one new result or one row.
+- Review first-time pull requests within a few days and thank each contributor
+  in the release notes.
+- Keep the demo and screenshots current with each release.
+
+## What not to do
+
+- Do not ask for upvotes, stars or shares anywhere. Show HN, Product Hunt and
+  most subreddits punish this.
+- Do not claim an accuracy number that was not measured on a held-out set.
+- Do not add topics that do not match the project.
+- Do not post the same text to many communities without adapting it.

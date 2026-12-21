@@ -20,7 +20,7 @@ This page is the short path.
 | Satire gate | Trained TF-IDF logistic regression + generic cues | Fine-tuned `mDeBERTa-v3-base` / `xlm-roberta-base` | Multilingual satire encoder + CRED-1 satire domains | `FND_SATIRE_MODEL_PATH` / `fnd/satire.py` |
 | System 1 decision server | Local heuristic | Zero-shot NLI via `training/systemone_server.py` | `pplx-decider-v1.3` Flash (4B), `elephant-1` (9B), `mammoth-1` / `Decision Hard` (27–31B) | `FND_DECISION_ENDPOINT=http://127.0.0.1:8010/v1/systemone` |
 | System 2 LLM | Off; local Ollama `qwen3` when on | `qwen3:8b` or small local model | `Qwen/Qwen3.8-27B` (1 GPU), `gpt-oss-120b` or `DeepSeek-V4.1-Flash` (multi-GPU); judge from a different family | `FND_BRAIN_PROVIDER=...` and `FND_BRAIN_MODEL=...` |
-| Image AI detector | None (hashes/metadata/C2PA) | `OwensLab/commfor-model-384`, `wiltodelta/ai-image-detector` | `DefakerOne2` behind the media detector contract | `FND_MEDIA_IMAGE_MODEL=...` |
+| Image AI detector | None (hashes/metadata/C2PA) | `Organika/sdxl-detector`, `umm-maybe/AI-image-detector` (HF image-classification pipelines) | `DefakerOne2` behind the media detector contract; `OwensLab/commfor-model-384` with its own loader | `FND_MEDIA_IMAGE_MODEL=...` |
 | Audio deepfake detector | None | `Sadanie/pellav2-audio-deepfake-detector` (MIT) | `AASIST4` or `pellav2` behind the media detector contract | `FND_MEDIA_DETECTOR_ENDPOINT=...` |
 | Video deepfake detector | None | Keyframe sampler + image detector | `DefakerOne2` or open keyframe model behind the media contract | `FND_MEDIA_DETECTOR_ENDPOINT=...` |
 

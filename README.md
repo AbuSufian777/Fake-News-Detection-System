@@ -176,13 +176,24 @@ python -m fnd media photo.jpg --json
 python -m fnd version
 ```
 
+Or install the package and use the `fnd` command:
+
+```bash
+pip install .
+fnd serve                  # start the web app on 127.0.0.1:5000
+fnd check "The central bank left interest rates unchanged on Thursday and said inflation remained in range."
+```
+
 - The first analysis downloads `hamzab/roberta-fake-news-classification` (~500 MB) and the
   optional AI-text model, then caches them under `HF_HOME`.
 - A light install (`pip install -r requirements.txt`) starts the app, uses offline
   heuristics and reports missing language stages in `/health`.
 - To score AI-generated images and video keyframes locally, set
-  `FND_MEDIA_IMAGE_MODEL=OwensLab/commfor-model-384` (needs `requirements-ml.txt`;
-  video also needs FFmpeg).
+  `FND_MEDIA_IMAGE_MODEL=Organika/sdxl-detector` (needs `requirements-ml.txt`;
+  video also needs FFmpeg: `apt install ffmpeg` or `brew install ffmpeg`). The model
+  must work as a Hugging Face `image-classification` pipeline with AI/human labels.
+  `Organika/sdxl-detector` is CC BY-NC 3.0; `umm-maybe/AI-image-detector` is CC BY 4.0.
+  Custom models such as `OwensLab/commfor-model-384` need `FND_MEDIA_DETECTOR_ENDPOINT`.
 - No token or cloud account is needed for the full local default path.
 
 Useful checks:
@@ -407,7 +418,7 @@ in [`docs/MODELS.md`](docs/MODELS.md).
 | AI-text check | `Hello-SimpleAI/chatgpt-detector-roberta` + heuristic | Same model + span coverage | Apollo RoBERTa + MAGE + local perplexity detector |
 | System 1 decisions | Local heuristic | Small local NLI zero-shot server | `Perplexity Decider v1.3` / `mammoth-1` / `Decision Hard` (typed choices) |
 | System 2 verifier | Off; local Ollama `qwen3` when on | `qwen3:8b` local | `Qwen3.8-27B` (1 GPU), `gpt-oss-120b` or `DeepSeek V4.1 Flash` (multi-GPU) |
-| Media detectors | Hashes, metadata, C2PA | `commfor-model-384` (image), `pellav2` (audio) | `DefakerOne2` (image + video), `AASIST4` (audio) |
+| Media detectors | Hashes, metadata, C2PA | `Organika/sdxl-detector` (image + video keyframes), `pellav2` (audio) | `DefakerOne2` (image + video), `AASIST4` (audio) |
 
 How to pair them:
 
@@ -453,6 +464,7 @@ app.py                  entry point for `python app.py` and Gunicorn
 train.py                TF-IDF fallback training
 fnd/
   config.py             environment settings and .env loader
+  resources.py          finds templates, static files and models in a checkout or wheel
   app.py                Flask routes, probes, security headers, request IDs
   __main__.py           terminal CLI: python -m fnd check|media|version
   detector.py           pipeline, verdict, engine status
@@ -497,6 +509,17 @@ ruff check .                # style
 pytest --cov=fnd            # coverage
 ```
 
+Real media smoke test (needs FFmpeg, FFprobe, `requirements-ml.txt` and internet):
+
+```bash
+python scripts/media_smoke.py  # or: make media-smoke
+```
+
+It downloads a real photo and an AI-generated image, makes a short video from
+each with FFmpeg, and checks that `python -m fnd media` scores all four files
+with the local model (`Organika/sdxl-detector` by default; first run downloads
+about 330 MB).
+
 The suite covers the URL guard, claim extraction, search scoring, satire gate and model
 fallback, stage order, production headers/probes, audit verification, media hashing and
 detector scoring, the terminal CLI, `.env` loading, the brain tool loop and every route.
@@ -511,6 +534,7 @@ CI runs on Python 3.10, 3.11 and 3.12.
 - [Model brain](docs/BRAIN.md) · [Deep review](docs/REVIEW.md)
   · [Free models, GPUs and datasets](docs/FREE_MODELS.md)
 - [Model choices and training roadmap](docs/MODELS.md) · [Flagship review and growth plan](docs/FLAGSHIP.md)
+  · [Launch and growth kit](docs/LAUNCH.md)
   · [Training recipes](training/README.md) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md)
   · [Contributing](CONTRIBUTING.md) · [Governance](GOVERNANCE.md) · [Support](SUPPORT.md)
 

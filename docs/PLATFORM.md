@@ -285,12 +285,13 @@ For a machine-learning score, choose one free option:
 
 ```bash
 pip install -r requirements-ml.txt          # includes Pillow
-export FND_MEDIA_IMAGE_MODEL=OwensLab/commfor-model-384
+export FND_MEDIA_IMAGE_MODEL=Organika/sdxl-detector   # CC BY-NC 3.0
+# or: export FND_MEDIA_IMAGE_MODEL=umm-maybe/AI-image-detector  # CC BY 4.0
 ```
 
-Pick an open Hugging Face model whose labels include AI/fake/synthetic and real/human classes. The app maps the labels to a 0..100 AI likelihood. It does not claim region-level localization unless the model returns it.
+Pick an open Hugging Face model that loads with the `transformers` **image-classification** pipeline and whose labels include AI/fake/synthetic and real/human classes. The app maps the labels to a 0..100 AI likelihood. It does not claim region-level localization unless the model returns it. Tested in December 2026: `Organika/sdxl-detector` (best scores, non-commercial licence) and `umm-maybe/AI-image-detector` (CC BY 4.0, more conservative). `OwensLab/commfor-model-384` is a custom PyTorch model, not a pipeline model; serve it (or `DefakerOne2`) behind the detector endpoint below.
 
-For **video**, install FFmpeg (`apt install ffmpeg` or `brew install ffmpeg`) and set the same `FND_MEDIA_IMAGE_MODEL`. The app samples up to six keyframes with `ffmpeg`, scores each frame, reports the peak 0..100 AI likelihood and adds `manipulation.timestamps` for frames at or above 0.7. Without FFmpeg the report says so and the deterministic checks still run. This is a screen for suspicious clips, not proof of manipulation.
+For **video**, install FFmpeg (`apt install ffmpeg` or `brew install ffmpeg`) and set the same `FND_MEDIA_IMAGE_MODEL`. The app samples up to six lossless PNG keyframes with `ffmpeg` (downscaled only when wider than 1280 px, because JPEG recompression can push some classifiers to false AI scores), scores each frame, reports the peak 0..100 AI likelihood and adds `manipulation.timestamps` for frames at or above 0.7. Without FFmpeg the report says so and the deterministic checks still run. This is a screen for suspicious clips, not proof of manipulation.
 
 ### Self-hosted open-source media detector
 
@@ -313,7 +314,7 @@ export FND_MEDIA_DETECTOR_ENDPOINT=http://127.0.0.1:8020/detect
 
 This is the path for open-source video and audio deepfake models. It avoids making OpenCV, FFmpeg or large model downloads mandatory. A `FND_MEDIA_DETECTOR_API_KEY` is optional and only needed if your self-hosted or hosted detector asks for one.
 
-Where to find open models: benchmark lists such as `ant-research/Awesome-AIGC-Image-Video-Detection` (Community Forensics, AIGVDBench, GenVidBench, AGIDefect-4K, ActivityForensics). Check each model's license before use. Current free options checked December 2026: `OwensLab/commfor-model-384` (images), `Sadanie/pellav2-audio-deepfake-detector` (audio, MIT), `inclusionAI/DefakerOne2` (image and video, 2B) and `AASIST4` (audio). See [`MODELS.md`](MODELS.md) for the full table and training roadmap.
+Where to find open models: benchmark lists such as `ant-research/Awesome-AIGC-Image-Video-Detection` (Community Forensics, AIGVDBench, GenVidBench, AGIDefect-4K, ActivityForensics). Check each model's license before use. Current free options checked December 2026: `Organika/sdxl-detector` (CC BY-NC 3.0) or `umm-maybe/AI-image-detector` (CC BY 4.0) for the local pipeline, `OwensLab/commfor-model-384` (MIT, needs its own loader), `Sadanie/pellav2-audio-deepfake-detector` (audio, MIT), `inclusionAI/DefakerOne2` (image and video, 2B) and `AASIST4` (audio). See [`MODELS.md`](MODELS.md) for the full table and training roadmap.
 
 What is not built in:
 
@@ -473,7 +474,7 @@ This table lists the main open-source tools found in the current research. "Done
 | ClaimReview open feed | Done (offline index) | Data Commons feed built with `scripts/build_factcheck_db.py` (CC BY 4.0, no key) |
 | Open OSINT APIs | Done | GDELT, Wayback/CDX, OpenAlex, Crossref, Wikidata, Wikipedia, RDAP |
 | Domain reputation list | Done (CRED-1) | CRED-1 compact list (`fnd/reputation.py`, CC BY 4.0); Iffy.news Index is a possible extra source |
-| Image AI detector | Done via generic model setting | `OwensLab/commfor-model-384` (MIT, 21.8M), `abacusai/Smaug-AI-Image-Detector` (Apache-2.0, 439M) |
+| Image AI detector | Done via generic model setting | `Organika/sdxl-detector` (CC BY-NC 3.0), `umm-maybe/AI-image-detector` (CC BY 4.0), `wiltodelta/ai-image-detector` (Apache-2.0); `OwensLab/commfor-model-384` (MIT) needs a custom loader |
 | Audio deepfake detector | Next | AASIST / AASIST-L (`clovaai/aasist`, MIT, very small) |
 | Video deepfake detector | Next | DeepfakeBench detectors (CC BY-NC 4.0, research only); AIGVDBench/GenVidBench are benchmarks |
 | Inpainting localisation | Next | FUSED (MIT) on GPU; IML-ViT (MIT) |

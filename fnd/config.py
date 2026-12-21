@@ -11,6 +11,8 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .resources import resource_root
+
 DEFAULT_TRUSTED_SOURCES: tuple[str, ...] = (
     "reuters.com",
     "apnews.com",
@@ -39,7 +41,7 @@ DEFAULT_CRED1_URL = (
     "https://raw.githubusercontent.com/aloth/cred-1/main/data/cred1_compact.json"
 )
 
-DOTENV_PATH = Path(__file__).resolve().parent.parent / ".env"
+DOTENV_PATH = resource_root() / ".env"
 
 
 def load_dotenv(path: str | os.PathLike | None = None) -> dict[str, str]:
@@ -53,6 +55,11 @@ def load_dotenv(path: str | os.PathLike | None = None) -> dict[str, str]:
     if disabled in {"1", "true", "yes", "on"}:
         return {}
     env_path = Path(path) if path is not None else DOTENV_PATH
+    if path is None and not env_path.is_file():
+        # Installed package: still read a .env from the folder the user runs in.
+        cwd_env = Path.cwd() / ".env"
+        if cwd_env.is_file():
+            env_path = cwd_env
     try:
         lines = env_path.read_text(encoding="utf-8").splitlines()
     except OSError:

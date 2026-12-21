@@ -56,6 +56,10 @@ if [ ! -f .env ]; then
     echo "Created .env from .env.example. Edit it to change settings."
 fi
 
+if [ "$WITH_ML" = 1 ] && ! command -v ffmpeg >/dev/null 2>&1; then
+    echo "Note: FFmpeg is not installed. Image checks work; video keyframe checks need it (apt install ffmpeg)."
+fi
+
 if [ "$RUN" = 0 ]; then
     echo "Setup complete. Start the app with: .venv/bin/python app.py"
     exit 0

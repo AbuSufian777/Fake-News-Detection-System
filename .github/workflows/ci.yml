@@ -34,6 +34,12 @@ jobs:
       - name: Test
         run: pytest --cov=fnd --cov-report=term-missing
 
+      - name: Package install check
+        run: |
+          python -m pip install --no-deps .
+          fnd version
+          python -c "from fnd.resources import resource_root; assert (resource_root() / 'templates' / 'index.html').is_file(); import fnd.brain"
+
   docker:
     name: Build image
     runs-on: ubuntu-latest

@@ -151,7 +151,14 @@ class Detector:
         """Build a detector with the real backends wired up."""
         from pathlib import Path
 
-        root = Path(base_dir) if base_dir else Path(__file__).resolve().parent.parent
+        from .resources import resource_root
+
+        if base_dir:
+            root = Path(base_dir)
+        else:
+            cwd = Path.cwd()
+            local_artifacts = (cwd / "model.pkl").is_file() or (cwd / "vector.pkl").is_file()
+            root = cwd if local_artifacts else resource_root()
 
         transformer = None
         if settings.enable_transformer:

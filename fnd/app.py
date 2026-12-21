@@ -16,6 +16,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 from . import __version__, audit, media, provenance, security, webhooks
 from .config import Settings
 from .detector import Detector
+from .resources import resource_root
 from .scraper import scrape_url
 from .text_utils import normalize_whitespace
 
@@ -44,7 +45,7 @@ def create_app(
     settings = settings or Settings.from_env()
     _configure_logging(settings.debug)
 
-    root = Path(base_dir).resolve() if base_dir else Path(__file__).resolve().parent.parent
+    root = Path(base_dir).resolve() if base_dir else resource_root()
     app = Flask(
         __name__,
         template_folder=str(root / "templates"),

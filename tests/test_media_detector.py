@@ -86,6 +86,30 @@ def test_analyze_media_uses_local_image_model(monkeypatch):
     assert any("Detector AI likelihood" in finding for finding in result["findings"])
 
 
+def test_local_detector_percentage_is_not_scaled_again(monkeypatch):
+    monkeypatch.setattr(
+        media,
+        "_local_image_detector",
+        lambda _data, _model: {
+            "method": "Local image classifier (fake-model)",
+            "ai_probability": 0.1,
+            "label": "Human-created",
+        },
+    )
+    settings = Settings(media_image_model="fake-model", offline=False)
+    result = analyze_media("sample.png", b"\x89PNG\r\n\x1a\nbody", settings=settings)
+    assert result["ai_probability"] == 0.1
+    assert result["label"] == "Human-created"
+
+
+def test_remote_detector_fraction_is_scaled_to_percent(monkeypatch):
+    monkeypatch.setattr(media, "_remote_detector", lambda *_args: {"ai_probability": 0.42})
+    settings = Settings(media_detector_endpoint="http://127.0.0.1:9999/detect", offline=False)
+    result = analyze_media("sample.png", b"\x89PNG\r\n\x1a\nbody", settings=settings)
+    assert result["ai_probability"] == 42.0
+    assert result["label"] == "Uncertain"
+
+
 def test_analyze_media_skips_local_model_when_offline(monkeypatch):
     def fail(*_args, **_kwargs):
         raise AssertionError("detector must not run offline")
@@ -117,6 +141,30 @@ def test_analyze_media_uses_local_video_model(monkeypatch):
     assert calls == [("clip.mp4", "fake-model")]
     assert result["ai_probability"] == 81.0
     assert result["manipulation"]["timestamps"][0]["start"] == "00:05"
+
+
+def test_extract_video_frames_uses_lossless_png(monkeypatch):
+    import types
+
+    monkeypatch.setattr(media.shutil, "which", lambda _name: "/usr/bin/ffmpeg")
+    commands = []
+
+    def fake_run(command, **_kwargs):
+        commands.append(command)
+        # FFmpeg writes the frame to the last argument.
+        from pathlib import Path
+
+        Path(command[-1]).write_bytes(b"png-frame")
+        return types.SimpleNamespace(returncode=0)
+
+    monkeypatch.setattr(media.subprocess, "run", fake_run)
+    frames = media._extract_video_frames(
+        b"video-bytes", "clip.mp4", {"av": {"duration": "2"}}, max_frames=1
+    )
+    assert frames == [(1.0, b"png-frame")]
+    assert commands and commands[0][-1].endswith(".png")
+    assert "-q:v" not in commands[0]
+    assert "scale='min(1280,iw)':-2" in commands[0]
 
 
 def test_local_video_detector_handles_missing_ffmpeg(monkeypatch):

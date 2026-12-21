@@ -33,6 +33,9 @@ source projects, out-of-the-box steps and contributor growth plan, read
 - [x] Terminal CLI (`python -m fnd check|media|version`) and one-command `scripts/quickstart.sh`
 - [x] Automatic `.env` loading; local image model for images and video keyframes (FFmpeg)
 - [x] GitHub About/topics helper, `CODEOWNERS`, `GOVERNANCE.md` and flagship readiness review (`docs/FLAGSHIP.md`)
+- [x] GitHub About topics and 8 good-first issues applied through the API; the helper scripts need no `gh`
+- [x] Installable package: `pip install .` adds the `fnd` command and includes templates, static files, models and `fnd.brain` in the wheel
+- [x] Lossless PNG video keyframes (no JPEG false positives) and tested local image model guidance
 
 ## Next: model quality and training (see `docs/MODELS.md`)
 
@@ -43,7 +46,7 @@ source projects, out-of-the-box steps and contributor growth plan, read
 - [ ] **System 2 verifier and judge pairing.** Qwen3.8-27B (or local qwen3:8b) answers with tools; a different-family model judges citations and JSON.
 - [ ] **Confidence calibration (reliability diagram / ECE) on the benchmark.** Fit on validation only; report ECE/Brier on held-out data.
 - [ ] **Add model cards under `training/models/`** for every fine-tuned checkpoint (data, licence, seed, held-out scores).
-- [ ] **Media detectors.** `commfor-model-384` for images, `pellav2` / AASIST4 for audio, `DefakerOne2` for video, all behind the detector contract.
+- [x] **Local image and video-keyframe detector.** Lossless PNG keyframes via FFmpeg with a Hugging Face `image-classification` model (`Organika/sdxl-detector` tested). Audio (`pellav2` / AASIST4) and full video models (`DefakerOne2`) remain behind the detector contract.
 
 ## Next: detection quality
 
@@ -53,7 +56,7 @@ source projects, out-of-the-box steps and contributor growth plan, read
 - [ ] **Check more claims per article.** `WebChecker` currently checks at most 2 claims. Benchmark 3-5 claims with a rate-limit budget.
 - [ ] **Language detection and multilingual routing.** Detect Hindi, Marathi, Tamil, Bengali and other scripts; use a multilingual NLI model and translate queries for search.
 - [ ] **Audio deepfake detector wrapper.** Add a script that runs AASIST / AASIST-L on 16 kHz audio and returns the detector contract fields (`segments`, `timestamps`).
-- [ ] **Video deepfake and keyframe sampler.** Sample keyframes with FFmpeg, run an open image detector on each, and report suspicious timestamp intervals.
+- [x] **Video keyframe sampler.** Sample lossless PNG frames with FFmpeg, score each with the local image model, and report suspicious timestamp intervals.
 - [ ] **Reverse-image lookup adapter.** Define a self-hostable contract for perceptual-hash (pHash/PDQ) matching against an open index.
 - [ ] **Calibrated confidence.** Show calibration curves on the benchmark and avoid confidence numbers that look more certain than the model is.
 - [x] **Clickbait and AI-text signals in the HTML result page.** Both are rendered in separate panels and never change the verdict.

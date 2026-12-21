@@ -20,11 +20,11 @@ import math
 import re
 from pathlib import Path
 
+from .resources import resource_root
+
 logger = logging.getLogger(__name__)
 
-DEFAULT_MODEL_PATH = (
-    Path(__file__).resolve().parent.parent / "models" / "satire_model.json.gz"
-)
+DEFAULT_MODEL_PATH = resource_root() / "models" / "satire_model.json.gz"
 _TOKEN_RE = re.compile(r"(?u)\b\w\w+\b")
 _MAX_CHARS = 800
 
