@@ -140,7 +140,10 @@ In the repo now:
   social preview image.
 - Installable package (`pip install .`): adds the `fnd` command (`fnd serve`,
   `fnd check`, `fnd media`) and ships `fnd.brain`, templates, static files and
-  the satire model in the wheel.
+  the satire model in the wheel. **Published on PyPI 2026-12-21:**
+  `fake-news-detection-system` 0.2.0 (wheel + sdist). README has the PyPI badge,
+  base/`[ml]` install commands and a "Help wanted: test with real models"
+  section pointing to issue #76 and Discussion #77.
 
 Maintainer checklist:
 
@@ -151,8 +154,9 @@ Maintainer checklist:
    and Discussions are live.
 3. Upload `docs/assets/social-preview.png` in **Settings → General → Social
    preview**.
-4. Publish the package to PyPI (`python -m build && twine upload dist/*`, or
-   trusted publishing) so `pip install fake-news-detection-system` works.
+4. ~~Publish the package to PyPI.~~ **Done 2026-12-21:** `fake-news-detection-system`
+   0.2.0 is live. Release 0.2.1 next so the `[project.urls]` links appear on
+   the PyPI page.
 5. Tag a release (`git tag v0.3.0 && git push origin main --tags`) so the
    Release and GHCR workflows publish notes and a fresh image.
 6. Follow `docs/LAUNCH.md` for the day-one posts, then open a monthly
@@ -177,7 +181,10 @@ Good places for experienced contributors:
 
 - [x] Run the topics/About script and the good-first-issue script once.
 - [x] Open 8 good-first issues (#4–#11) with labels and file pointers.
-- [ ] Upload `docs/assets/social-preview.png` and publish the package to PyPI.
+- [x] Publish `fake-news-detection-system` 0.2.0 to PyPI (2026-12-21).
+- [x] Open deep-review issues #62–#75 and the call for real-model testers (#76);
+  create start-here Discussion #77 (pin it in the UI).
+- [ ] Upload `docs/assets/social-preview.png`.
 - [ ] Tag and publish a fresh release with the GHCR image.
 - [ ] Hosted full-pipeline demo on free infrastructure.
 - [ ] Calibration on the benchmark; publish ECE/Brier.
@@ -186,7 +193,7 @@ Good places for experienced contributors:
 ### P1 — newsroom features
 
 - [ ] Audio deepfake detector wrapper and keyframe model card.
-- [ ] Batch API (`fnd` CLI `--jsonl` and HTTP endpoint).
+- [ ] Batch API (CLI `--jsonl` is in approved PR #60; HTTP endpoint still open).
 - [ ] Durable webhook retry queue.
 - [ ] Multilingual UI strings and language routing.
 - [ ] Chrome/Edge/Firefox extension listings.
