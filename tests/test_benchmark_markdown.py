@@ -3,7 +3,24 @@
 import json
 from types import SimpleNamespace
 
+import pytest
+
 from benchmark import run_benchmark as runner
+
+
+@pytest.mark.parametrize(
+    "label,real,hoax,satire",
+    [
+        (None, False, False, False),
+        ("Real", True, False, True),
+        ("Fake", False, True, False),
+        ("Unknown", False, False, True),
+    ],
+)
+def test_scoring_by_category(label, real, hoax, satire):
+    assert runner.is_hit("real", label) is real
+    assert runner.is_hit("hoax", label) is hoax
+    assert runner.is_hit("satire", label) is satire
 
 
 def test_markdown_format_preserves_output_files(monkeypatch, tmp_path, capsys):
@@ -47,6 +64,10 @@ def test_markdown_format_preserves_output_files(monkeypatch, tmp_path, capsys):
     console = capsys.readouterr()
     default_json = json.loads(output.read_text(encoding="utf-8"))
     assert "[01/1]" in console.out and "Summary" in console.out
+    assert "real 1/1  hoax 0/0  satire 0/0  overall 1/1" in console.out
+    assert "no answer (`None`) counts as a miss for every category" in report.read_text(
+        encoding="utf-8"
+    )
     assert report.read_text(encoding="utf-8").startswith("# Benchmark report:")
 
     assert runner.main([*args, "--format", "markdown"]) == 0
