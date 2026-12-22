@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import io
 import json
 
 import pytest
@@ -110,3 +111,45 @@ def test_cli_serve_starts_the_app(monkeypatch, capsys):
     output = capsys.readouterr().out
     assert "http://127.0.0.2:5999" in output
     assert calls == [{"host": "127.0.0.2", "port": 5999, "debug": False}]
+
+
+def test_cli_check_jsonl_prints_one_result_per_line(monkeypatch, tmp_path, capsys):
+    _fake_detector(monkeypatch)
+    batch = tmp_path / "articles.jsonl"
+    batch.write_text(
+        json.dumps({"id": "a1", "text": ARTICLE}) + "\n\n" + ARTICLE + "\n",
+        encoding="utf-8",
+    )
+    assert cli.main(["check", "--jsonl", str(batch)]) == 0
+    rows = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+    assert [row["line"] for row in rows] == [1, 3]
+    assert rows[0]["id"] == "a1"
+    assert "id" not in rows[1]
+    assert all(row["label"] == "Fake" for row in rows)
+
+
+def test_cli_check_jsonl_reports_short_rows_and_keeps_going(monkeypatch, tmp_path, capsys):
+    _fake_detector(monkeypatch)
+    batch = tmp_path / "articles.jsonl"
+    batch.write_text(json.dumps({"text": "too short"}) + "\n" + ARTICLE + "\n", encoding="utf-8")
+    assert cli.main(["check", "--jsonl", str(batch)]) == 1
+    rows = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+    assert "few sentences" in rows[0]["error"]
+    assert rows[1]["label"] == "Fake"
+
+
+def test_cli_check_jsonl_reads_stdin(monkeypatch, capsys):
+    _fake_detector(monkeypatch)
+    monkeypatch.setattr("sys.stdin", io.StringIO(ARTICLE + "\n"))
+    assert cli.main(["check", "--jsonl", "-"]) == 0
+    rows = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+    assert len(rows) == 1
+    assert rows[0]["label"] == "Fake"
+
+
+def test_cli_check_jsonl_missing_file_and_mixed_input(tmp_path, capsys):
+    assert cli.main(["check", "--jsonl", str(tmp_path / "missing.jsonl")]) == 2
+    assert "Could not read" in capsys.readouterr().err
+    with pytest.raises(SystemExit) as excinfo:
+        cli.main(["check", ARTICLE, "--jsonl", "batch.jsonl"])
+    assert excinfo.value.code == 2
