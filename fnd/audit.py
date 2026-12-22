@@ -15,12 +15,14 @@ import json
 import logging
 import sqlite3
 import uuid
+from collections import OrderedDict
 from datetime import datetime, timezone
 from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
 SCHEMA = "fnd.audit.v1"
+MAX_MEMORY_RECORDS = 1000
 
 
 def _utc_now() -> str:
@@ -120,11 +122,22 @@ def build_audit_record(
 
 
 class AuditStore:
-    """Store audit bundles in SQLite when a path is set, else in memory."""
+    """Store audit bundles in SQLite when a path is set, else in memory.
 
-    def __init__(self, sqlite_path: str = "") -> None:
+    The in-memory store keeps only the newest ``max_memory_records`` bundles,
+    so a long-running server does not grow without limit.
+    """
+
+    def __init__(self, sqlite_path: str = "", max_memory_records: int = MAX_MEMORY_RECORDS) -> None:
         self.sqlite_path = (sqlite_path or "").strip()
-        self._memory: dict[str, dict] = {}
+        self.max_memory_records = max(1, max_memory_records)
+        self._memory: OrderedDict[str, dict] = OrderedDict()
+        if not self.sqlite_path:
+            logger.info(
+                "Audit bundles are kept in memory (newest %d only); set FND_AUDIT_SQLITE_PATH "
+                "or FND_DATABASE_URL to keep them",
+                self.max_memory_records,
+            )
         if self.sqlite_path:
             path = Path(self.sqlite_path)
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -150,7 +163,10 @@ class AuditStore:
         if not record_id:
             raise ValueError("audit record has no id")
         if not self.sqlite_path:
+            self._memory.pop(record_id, None)
             self._memory[record_id] = record
+            while len(self._memory) > self.max_memory_records:
+                self._memory.popitem(last=False)
             return
         with sqlite3.connect(self.sqlite_path) as connection:
             connection.execute(

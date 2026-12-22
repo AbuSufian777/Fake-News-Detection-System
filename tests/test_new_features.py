@@ -246,3 +246,35 @@ def test_optional_training_scripts_compile_and_notebook_is_valid():
     assert notebook["nbformat"] == 4
     assert notebook["cells"]
 
+
+
+def test_memory_audit_store_keeps_only_newest_records():
+    store = audit.AuditStore(max_memory_records=3)
+    records = [
+        audit.build_audit_record(verdict={"label": "Real", "confidence": 80}) for _ in range(5)
+    ]
+    for record in records:
+        store.save(record)
+    assert store.get(records[0]["id"]) is None
+    assert store.get(records[1]["id"]) is None
+    assert [item["id"] for item in store.list(10)] == [record["id"] for record in records[2:]]
+    assert store.get(records[4]["id"]) is records[4]
+
+
+def test_memory_audit_store_resave_moves_record_to_newest():
+    store = audit.AuditStore(max_memory_records=2)
+    first = audit.build_audit_record(verdict={"label": "Real", "confidence": 80})
+    second = audit.build_audit_record(verdict={"label": "Fake", "confidence": 70})
+    third = audit.build_audit_record(verdict={"label": "Real", "confidence": 60})
+    store.save(first)
+    store.save(second)
+    store.save(first)
+    store.save(third)
+    assert store.get(second["id"]) is None
+    assert store.get(first["id"]) is first
+    assert store.get(third["id"]) is third
+
+
+def test_default_memory_audit_store_is_capped():
+    store = audit.AuditStore()
+    assert store.max_memory_records == audit.MAX_MEMORY_RECORDS == 1000
