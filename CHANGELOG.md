@@ -54,6 +54,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Fixed
 
+- The in-memory audit store now keeps only the newest 1,000 bundles, so a long-running server without `FND_AUDIT_SQLITE_PATH` or `FND_DATABASE_URL` no longer grows without limit.
 - API responses rejected with 401 or 429 now have a valid `X-Request-ID`, and their log line shows the same ID.
 - `SECURITY.md` no longer says the app has no authentication; it now documents optional `FND_API_KEYS` and open HTML form routes.
 - The image classifier label check matched `ai` inside words such as `portrait`; it now compares whole tokens and known phrases.

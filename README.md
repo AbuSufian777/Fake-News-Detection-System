@@ -566,8 +566,8 @@ CI runs on Python 3.10, 3.11 and 3.12.
 - **Audit bundles are tamper-evident only with a secret.** Without `FND_AUDIT_SECRET`,
   anyone can recompute the hash. Keep the secret on the server.
 - **Single process by default.** The result cache and rate limiter live in memory unless
-  `FND_REDIS_URL` is set. Audit bundles live in memory unless `FND_AUDIT_SQLITE_PATH` or
-  `FND_DATABASE_URL` is set.
+  `FND_REDIS_URL` is set. Audit bundles live in memory, newest 1,000 only, unless
+  `FND_AUDIT_SQLITE_PATH` or `FND_DATABASE_URL` is set.
 - **Not a verdict.** Nothing here replaces a human fact-checker, editor or legal review.
 
 ## Roadmap
