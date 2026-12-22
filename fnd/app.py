@@ -86,11 +86,13 @@ def create_app(
 
     @app.before_request
     def protect_api():
-        if not request.path.startswith("/api/"):
+        is_api = request.path.startswith("/api/")
+        is_html_action = request.method == "POST" and request.path in {"/predict", "/analyze-media"}
+        if not is_api and not is_html_action:
             return None
         if request.method == "OPTIONS":
             return None
-        if settings.api_auth_enabled:
+        if is_api and settings.api_auth_enabled:
             provided = security.extract_api_key(request.headers)
             if not security.key_is_valid(provided, settings.api_keys):
                 if rate_limiter.enabled:

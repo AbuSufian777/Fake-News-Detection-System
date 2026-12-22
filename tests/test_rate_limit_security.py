@@ -27,3 +27,12 @@ def test_invalid_api_keys_are_rate_limited_by_client_address():
     assert first.status_code == 401
     assert second.status_code == 429
     assert second.headers["Retry-After"]
+
+
+def test_html_predict_is_rate_limited():
+    client = make_client(api_keys=("correct-key",))
+    data = {"news_text": "The city council approved the new budget on Tuesday after a long public debate"}
+    first = client.post("/predict", data=data)
+    second = client.post("/predict", data=data)
+    assert first.status_code == 200
+    assert second.status_code == 429
