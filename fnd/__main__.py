@@ -4,6 +4,7 @@ Examples::
 
     python -m fnd check "The central bank left interest rates unchanged on Thursday."
     python -m fnd check --url https://example.com/story --json
+    python -m fnd check --jsonl articles.jsonl
     python -m fnd media photo.jpg --json
     python -m fnd serve
     python -m fnd version
@@ -70,6 +71,8 @@ def _cmd_check(args: argparse.Namespace) -> int:
     settings = Settings.from_env()
     if args.offline:
         settings = replace(settings, offline=True)
+    if args.jsonl:
+        return _cmd_check_batch(args, settings)
     text = (args.text or "").strip()
     if args.url:
         text = _scrape(args.url, settings).strip()
@@ -88,6 +91,52 @@ def _cmd_check(args: argparse.Namespace) -> int:
     else:
         _print_verdict(verdict)
     return 1 if verdict.is_error else 0
+
+
+def _batch_row(line: str, number: int) -> tuple[dict, str]:
+    """Turn one batch line into an output row and the text to check."""
+    row: dict = {"line": number}
+    text = line
+    if line.startswith("{"):
+        try:
+            item = json.loads(line)
+        except json.JSONDecodeError:
+            item = None
+        if isinstance(item, dict):
+            if "id" in item:
+                row["id"] = item["id"]
+            text = str(item.get("text") or "")
+    return row, text.strip()
+
+
+def _cmd_check_batch(args: argparse.Namespace, settings: Settings) -> int:
+    if args.jsonl == "-":
+        lines = sys.stdin.read().splitlines()
+    else:
+        path = Path(args.jsonl)
+        try:
+            lines = path.read_text(encoding="utf-8").splitlines()
+        except OSError as exc:
+            print(f"Could not read {path}: {exc}", file=sys.stderr)
+            return 2
+    detector = None
+    failed = False
+    for number, raw in enumerate(lines, start=1):
+        line = raw.strip()
+        if not line:
+            continue
+        row, text = _batch_row(line, number)
+        if len(text) < MIN_ARTICLE_CHARS:
+            row["error"] = "Add at least a few sentences of news text to analyse."
+            failed = True
+        else:
+            if detector is None:
+                detector = build_detector(settings)
+            verdict = detector.analyze(text)
+            row.update(verdict.to_dict())
+            failed = failed or verdict.is_error
+        print(json.dumps(row, ensure_ascii=False))
+    return 1 if failed else 0
 
 
 def _cmd_media(args: argparse.Namespace) -> int:
@@ -154,6 +203,13 @@ def build_parser() -> argparse.ArgumentParser:
     check.add_argument("--url", default="", help="Public article URL to fetch and check")
     check.add_argument("--json", action="store_true", help="Print the full JSON result")
     check.add_argument("--offline", action="store_true", help="Block all network calls")
+    check.add_argument(
+        "--jsonl",
+        default="",
+        metavar="FILE",
+        help="Check one article per line (plain text or JSON with a text field); "
+        "use - for stdin. Prints one JSON result per line",
+    )
     check.set_defaults(handler=_cmd_check)
 
     analyze = subparsers.add_parser("media", help="Check an image, video or audio file")
@@ -174,10 +230,12 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
-    if args.command == "check" and not args.text and not args.url:
-        parser.error("give article text or --url")
-    if args.command == "check" and args.text and args.url:
-        parser.error("give article text or --url, not both")
+    if args.command == "check":
+        given = [bool(args.text), bool(args.url), bool(args.jsonl)]
+        if not any(given):
+            parser.error("give article text, --url or --jsonl")
+        if sum(given) > 1:
+            parser.error("give only one of article text, --url or --jsonl")
     return args.handler(args)
 
 
