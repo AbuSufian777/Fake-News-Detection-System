@@ -71,6 +71,20 @@ def create_app(
     app.extensions["rate_limiter"] = rate_limiter
 
     @app.before_request
+    def start_request():
+        g.request_started = time.perf_counter()
+        incoming = request.headers.get("X-Request-ID", "")
+        if (
+            incoming
+            and len(incoming) <= 128
+            and all(ch.isalnum() or ch in "-_." for ch in incoming)
+        ):
+            g.request_id = incoming
+        else:
+            g.request_id = uuid.uuid4().hex[:16]
+        return None
+
+    @app.before_request
     def protect_api():
         if not request.path.startswith("/api/"):
             return None
@@ -101,20 +115,6 @@ def create_app(
                 response.headers.update(result.headers())
                 response.headers["Retry-After"] = str(result.reset_seconds)
                 return response
-        return None
-
-    @app.before_request
-    def start_request():
-        g.request_started = time.perf_counter()
-        incoming = request.headers.get("X-Request-ID", "")
-        if (
-            incoming
-            and len(incoming) <= 128
-            and all(ch.isalnum() or ch in "-_." for ch in incoming)
-        ):
-            g.request_id = incoming
-        else:
-            g.request_id = uuid.uuid4().hex[:16]
         return None
 
     @app.after_request

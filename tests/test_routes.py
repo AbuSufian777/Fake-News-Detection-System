@@ -121,3 +121,28 @@ def test_oversized_upload_is_rejected():
     with app.test_client() as big_client:
         response = big_client.post("/predict", data={"news_text": "a" * 5_000})
     assert response.status_code == 413
+
+
+def test_rejected_api_key_keeps_request_id(caplog):
+    settings = Settings(api_keys=("secret",))
+    app = create_app(settings, detector=Detector(settings))
+    with caplog.at_level("INFO"):
+        response = app.test_client().post(
+            "/api/predict", json={"text": "hello"}, headers={"X-Request-ID": "abc-123"}
+        )
+    assert response.status_code == 401
+    assert response.headers["X-Request-ID"] == "abc-123"
+    assert "request id=abc-123 method=POST path=/api/predict status=401" in caplog.text
+
+
+def test_rate_limited_request_gets_request_id(caplog):
+    settings = Settings(rate_limit_per_minute=1)
+    app = create_app(settings, detector=Detector(settings))
+    client = app.test_client()
+    client.post("/api/predict", json={})
+    with caplog.at_level("INFO"):
+        response = client.post("/api/predict", json={})
+    request_id = response.headers["X-Request-ID"]
+    assert response.status_code == 429
+    assert len(request_id) == 16
+    assert f"request id={request_id} method=POST path=/api/predict status=429" in caplog.text
