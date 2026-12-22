@@ -174,6 +174,7 @@ Check articles or media from the terminal too:
 ```bash
 python -m fnd check "The central bank left interest rates unchanged on Thursday and said inflation remained in range."
 python -m fnd check --url https://example.com/news/story --json
+python -m fnd check --jsonl articles.jsonl   # one article per line, one JSON result per line
 python -m fnd media photo.jpg --json
 python -m fnd version
 ```
