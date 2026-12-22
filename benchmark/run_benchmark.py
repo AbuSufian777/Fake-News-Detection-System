@@ -56,7 +56,7 @@ def is_hit(category: str, label: str | None) -> bool:
 
     * real  -> hit when the stage says Real
     * hoax  -> hit when the stage says Fake
-    * satire -> hit when the stage does NOT flag it as Fake
+    * satire -> hit when the stage returns a label other than Fake
       (satire is not a factual claim; flagging it as misinformation is the
       error this rule measures)
     """
@@ -197,18 +197,15 @@ def build_report(payload: dict) -> str:
     add("")
     add("- **Real**: hit when the stage says `Real`.")
     add("- **Hoax**: hit when the stage says `Fake`.")
-    add("- **Satire**: hit when the stage does **not** flag it as `Fake`.")
-    add("  Satire is not a factual claim. A stage that says `Real`, `Uncertain` or")
-    add("  gives no answer avoids the misinformation flag. A stage that says")
-    add("  `Fake` is counted as a miss.")
-    add("- A stage that gives no answer (`None`) counts as a miss for Real and Hoax.")
+    add("- **Satire**: a label other than `Fake` counts as a hit.")
+    add("- A stage that gives no answer (`None`) counts as a miss for every category.")
     add("- Confidence is the number each model returned, rounded by the code.")
     add("")
     add("## Summary")
     add("")
     add(
         f"| Stage | Real hits / {n_real} | Hoax hits / {n_hoax} | "
-        f"Satire not flagged Fake / {n_satire} | Total hits / {total} |"
+        f"Satire labelled other than Fake / {n_satire} | Total hits / {total} |"
     )
     add("| --- | ---: | ---: | ---: | ---: |")
     for stage in STAGES:
@@ -443,11 +440,11 @@ def main(argv=None) -> int:
     print("\nSummary")
     for stage in STAGES:
         row = payload["summary"][stage]
-        print(
-            f"  {stage:<12} real {row['real']['hits']}/20  "
-            f"hoax {row['hoax']['hits']}/20  satire {row['satire']['hits']}/10  "
-            f"overall {row['overall']['hits']}/{row['overall']['total']}"
+        scores = "  ".join(
+            f"{name} {row[name]['hits']}/{row[name]['total']}"
+            for name in ("real", "hoax", "satire", "overall")
         )
+        print(f"  {stage:<12} {scores}")
     print(f"\nWrote {args.output} and {args.report} in {payload['runtime_seconds']}s")
     return 0
 

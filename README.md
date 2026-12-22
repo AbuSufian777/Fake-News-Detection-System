@@ -8,6 +8,7 @@
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 [![Good first issues](https://img.shields.io/github/issues/rdxhemadri/Fake-News-Detection-System/good%20first%20issue?label=good%20first%20issues&color=blue)](https://github.com/rdxhemadri/Fake-News-Detection-System/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
 [![GitHub release](https://img.shields.io/github/v/release/rdxhemadri/Fake-News-Detection-System?include_prereleases)](https://github.com/rdxhemadri/Fake-News-Detection-System/releases)
+[![PyPI version](https://img.shields.io/pypi/v/fake-news-detection-system.svg)](https://pypi.org/project/fake-news-detection-system/)
 [![Docker image](https://img.shields.io/badge/ghcr.io-fake--news--detection--system-2496ED?logo=docker&logoColor=white)](https://github.com/rdxhemadri/Fake-News-Detection-System/pkgs/container/fake-news-detection-system)
 [![CI](https://github.com/rdxhemadri/Fake-News-Detection-System/actions/workflows/ci.yml/badge.svg)](https://github.com/rdxhemadri/Fake-News-Detection-System/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -46,6 +47,7 @@ use your own key.
 - [Limitations](#limitations)
 - [Roadmap](#roadmap)
 - [Contributing](#contributing)
+- [Help wanted: test with real models](#help-wanted-test-with-real-models)
 - [Sponsor](#sponsor)
 - [License](#license)
 
@@ -172,22 +174,29 @@ Check articles or media from the terminal too:
 ```bash
 python -m fnd check "The central bank left interest rates unchanged on Thursday and said inflation remained in range."
 python -m fnd check --url https://example.com/news/story --json
+python -m fnd check --jsonl articles.jsonl   # one article per line, one JSON result per line
 python -m fnd media photo.jpg --json
 python -m fnd version
 ```
 
-Or install the package and use the `fnd` command:
+Or install the published package from PyPI:
 
 ```bash
-pip install .
-fnd serve                  # start the web app on 127.0.0.1:5000
+pip install fake-news-detection-system         # light: web app, CLI, media provenance
+pip install "fake-news-detection-system[ml]"   # adds local language and media models
+fnd serve                                      # start the web app on 127.0.0.1:5000
 fnd check "The central bank left interest rates unchanged on Thursday and said inflation remained in range."
 ```
 
+For a local checkout, `pip install .` still installs the same `fnd` command.
+
 - The first analysis downloads `hamzab/roberta-fake-news-classification` (~500 MB) and the
   optional AI-text model, then caches them under `HF_HOME`.
-- A light install (`pip install -r requirements.txt`) starts the app, uses offline
-  heuristics and reports missing language stages in `/health`.
+- The base PyPI package and `pip install -r requirements.txt` start the app, run the web
+  check when online, and use the offline AI-text and clickbait heuristics. They have no
+  local Real/Fake model, so `fnd check --offline` returns `Unknown`; install
+  `fake-news-detection-system[ml]` or `requirements-ml.txt` for local verdict models.
+  `/health` reports missing language stages.
 - To score AI-generated images and video keyframes locally, set
   `FND_MEDIA_IMAGE_MODEL=Organika/sdxl-detector` (needs `requirements-ml.txt`;
   video also needs FFmpeg: `apt install ffmpeg` or `brew install ffmpeg`). The model
@@ -566,8 +575,8 @@ CI runs on Python 3.10, 3.11 and 3.12.
 - **Audit bundles are tamper-evident only with a secret.** Without `FND_AUDIT_SECRET`,
   anyone can recompute the hash. Keep the secret on the server.
 - **Single process by default.** The result cache and rate limiter live in memory unless
-  `FND_REDIS_URL` is set. Audit bundles live in memory unless `FND_AUDIT_SQLITE_PATH` or
-  `FND_DATABASE_URL` is set.
+  `FND_REDIS_URL` is set. Audit bundles live in memory, newest 1,000 only, unless
+  `FND_AUDIT_SQLITE_PATH` or `FND_DATABASE_URL` is set.
 - **Not a verdict.** Nothing here replaces a human fact-checker, editor or legal review.
 
 ## Roadmap
@@ -590,7 +599,8 @@ Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) fi
 security problem, follow [SECURITY.md](SECURITY.md) and do not open a public issue. Need
 help? Read [SUPPORT.md](SUPPORT.md).
 
-Good first issues are in [ROADMAP.md](ROADMAP.md#good-first-issues-small-scoped-no-gpu-needed).
+Good first issues are in [ROADMAP.md](ROADMAP.md#good-first-issues-small-scoped-no-gpu-needed)
+and on the [GitHub issues page](https://github.com/rdxhemadri/Fake-News-Detection-System/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22).
 Pull requests get automatic area labels, and first-time contributors get a welcome
 message. Start in GitHub Codespaces from the badge above, or locally with `make check`
 (lint + tests) and `make hooks` (optional pre-commit hook). Read
@@ -599,6 +609,26 @@ Maintainers publish releases with the **Release** workflow by `v*` tag or manual
 and set the About text and 20 repository topics with `python scripts/set_github_about.py`.
 The full discovery, contributor and release plan is in
 [docs/FLAGSHIP.md](docs/FLAGSHIP.md).
+
+## Help wanted: test with real models
+
+The default path is free and local, and CI uses fakes. To get the detector ready for
+real-world use, we need people with real models, compute and real articles to run the
+pipeline and report what breaks.
+
+- Start with issue [#76](https://github.com/rdxhemadri/Fake-News-Detection-System/issues/76)
+  (call for real-model testers) and Discussion
+  [#77](https://github.com/rdxhemadri/Fake-News-Detection-System/discussions/77) for
+  good-first issues.
+- Pick an open `good first issue` or `help wanted` issue from the
+  [issues page](https://github.com/rdxhemadri/Fake-News-Detection-System/issues).
+- Run one test with a local LLM (Ollama, vLLM, llama.cpp, LM Studio), a hosted key, a
+  media model or labelled data, then share the model, hardware, settings (never API keys)
+  and stage trail in issue #76 or a new issue.
+- Add a benchmark row (#4), a fact-checker domain (#6) or a model card (#11).
+
+If you have spare compute or model access, one small report helps shape the defaults,
+model cards and roadmap.
 
 ## Sponsor
 

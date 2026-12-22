@@ -12,18 +12,29 @@ and a developer who likes it should know how to help.
   topics endpoint because a plain repository PATCH did not save topics.
 - Discussions enabled. Issue forms, pull request template, area labels and a
   welcome message for first-time contributors.
-- 8 good-first issues with the labels `good first issue` and `help wanted`.
-  `scripts/create_good_first_issues.sh` is idempotent (it skips existing
-  titles) and needs only Python 3 and a GitHub token, not `gh`.
+- Good-first and help-wanted issues (start with #4, #6, #8, #9, #11 and the new
+  #62–#75) plus the call for real-model testers (#76). Start-here Discussion
+  #77 lists the best entry points. `scripts/create_good_first_issues.sh` is
+  idempotent (it skips existing titles) and needs only Python 3 and a GitHub
+  token, not `gh`.
 - Installable package: `pip install .` adds the `fnd` command and puts
   templates, static files, the satire model and `fnd.brain` in the wheel.
+- Published on PyPI: [`fake-news-detection-system`](https://pypi.org/project/fake-news-detection-system/)
+  0.2.0 (wheel + sdist). README has the PyPI badge and base/`[ml]` install
+  commands. The 0.2.0 metadata was uploaded before `[project.urls]` was added,
+  so the PyPI page will show Homepage/Repository/Issues from the next release
+  (0.2.1).
 
 ## What still needs the maintainer
 
 1. Upload [`docs/assets/social-preview.png`](assets/social-preview.png) in
    **Settings → General → Social preview** (1280 × 640).
-2. Publish the package to PyPI, so `pip install fake-news-detection-system`
-   works. The project name is free (checked 2026-12-21). Exact commands:
+2. ~~Publish the package to PyPI.~~ **Done 2026-12-21:** `fake-news-detection-system`
+   0.2.0 is live at <https://pypi.org/project/fake-news-detection-system/>
+   (wheel + sdist). Next release: bump to 0.2.1 so the `[project.urls]` links
+   (Homepage, Repository, Issues, Changelog) appear on the PyPI page.
+
+   For later uploads, use the same flow:
 
    ```bash
    python -m pip install build twine
@@ -32,14 +43,15 @@ and a developer who likes it should know how to help.
    twine upload dist/*     # username: __token__ ; password: your PyPI API token
    ```
 
-   Create the token at <https://pypi.org/manage/account/token/> (scope:
-   project `fake-news-detection-system`, or first upload with an account
-   token). You can also use trusted publishing later. After the first upload,
-   add the PyPI badge to the README.
-3. Cut a release: update the version files, run `git tag v0.3.0`, then
+   Create a token at <https://pypi.org/manage/account/token/> or use trusted
+   publishing.
+3. Pin Discussion #77 (`Start here: good first issues + call for real-model
+   testers`) in the Discussions UI, and pin the 3 best issues or open them as a
+   GitHub Project.
+4. Cut a release: update the version files, run `git tag v0.3.0`, then
    `git push origin main --tags`. The Release and Docker workflows publish
    notes and a fresh GHCR image.
-4. Post the launch texts below. Do not ask for upvotes or comments. Answer
+5. Post the launch texts below. Do not ask for upvotes or comments. Answer
    questions in the thread for the first few hours.
 
 ## Day-one launch posts
@@ -64,7 +76,8 @@ First comment:
 > RoBERTa was 100% confident and wrong. A verdict is a hint, not the truth.
 >
 > Try the browser demo (no backend): https://rdxhemadri.github.io/Fake-News-Detection-System/
-> Run it: `docker run --rm -p 5000:5000 ghcr.io/rdxhemadri/fake-news-detection-system:latest`
+> Run it: `pip install "fake-news-detection-system[ml]"` (PyPI: https://pypi.org/project/fake-news-detection-system/)
+> or `docker run --rm -p 5000:5000 ghcr.io/rdxhemadri/fake-news-detection-system:latest`
 > Code: https://github.com/rdxhemadri/Fake-News-Detection-System
 >
 > Feedback I want most: false positives on real news, and which language or
@@ -84,7 +97,7 @@ Body points:
 - What it does in two sentences.
 - One real example with the method and evidence shown.
 - One honest limitation (style-based verdicts are not truth).
-- How to run: `pip install .` or `./scripts/quickstart.sh --ml`.
+- How to run: `pip install "fake-news-detection-system[ml]"` or `./scripts/quickstart.sh --ml`.
 - Ask for one labelled benchmark row or one failure case.
 
 ### Product Hunt

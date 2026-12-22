@@ -6,6 +6,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Added
 
+- `fnd check --jsonl FILE` checks one article per line (plain text or JSON with a `text` field, `-` for stdin) and prints one JSON result per line.
 - Terminal CLI (`python -m fnd check "text"`, `python -m fnd check --url ... --json`, `python -m fnd media photo.jpg --json`, `python -m fnd version`). The text form prints label, confidence, separate AI-text and clickbait lines, evidence and the stage trail.
 - One-command setup script `scripts/quickstart.sh` (virtual environment, dependencies, `.env` creation, optional `--ml`, start the server) and `make factcheck-index` for the local ClaimReview index.
 - `.env` file support in `fnd/config.py`: `Settings.from_env()` loads the project `.env` automatically, real environment variables win, and `FND_DISABLE_DOTENV=true` disables the loader. Tests disable the loader so a local `.env` cannot change results.
@@ -35,9 +36,12 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - `scripts/create_good_first_issues.py` (called by `scripts/create_good_first_issues.sh`) creates the 8 good-first issues through the GitHub API without `gh`, skips existing titles, and supports `--dry-run`. Tests cover the issue list, the topics endpoint and package metadata.
 - `fnd serve [--host HOST] [--port PORT]` starts the web app and API from the CLI.
 - `scripts/media_smoke.py` (and `make media-smoke`): reproducible real-file smoke test. It downloads a real photo and an AI image, builds a 6-second video from each with FFmpeg, and checks that `python -m fnd media` scores all four files with a local model.
+- Published on PyPI: [`fake-news-detection-system`](https://pypi.org/project/fake-news-detection-system/) 0.2.0 (wheel + sdist). README has the PyPI badge, light and `[ml]` install commands, and a "Help wanted: test with real models" section.
+- Community outreach: 15 deep-review issues opened (#62–#75) plus the call for real-model testers (#76); start-here Discussion #77 created. Contributors were thanked on merged and open PRs, and #17 was closed as fixed by #55.
 
 ### Changed
 
+- `pyproject.toml` now declares `[project.urls]` (Homepage, Repository, Issues, Changelog) so the next PyPI release shows project links. The live 0.2.0 metadata was uploaded before this change.
 - Satire model retrained: held-out accuracy 0.958, precision 1.000, recall 0.917 and F1 0.957 with 0 false positives (was 0.875 accuracy, 1.000 precision, 0.750 recall, 0.857 F1 with 0 false positives). On the 2,862-item headline test split: 0.849 accuracy, 0.847 precision, 0.834 recall, 0.841 F1, ROC AUC 0.929. Threshold is 0.510 (validation only). The real benchmark item R09 is no longer flagged as satire (score 0.33) and no real benchmark item is flagged as satire by the gate.
 - Dockerfile installs the `redis` Python client so the Compose Redis service is used for shared rate limits and cache; added static and app-startup tests for the Docker stack (`tests/test_docker_stack.py`).
 - The 50-item benchmark was rerun on 2026-12-20 with the retrained satire model; README, `benchmark/REPORT.md` and `docs/REVIEW.md` use the fresh numbers.
@@ -54,6 +58,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Fixed
 
+- The in-memory audit store now keeps only the newest 1,000 bundles, so a long-running server without `FND_AUDIT_SQLITE_PATH` or `FND_DATABASE_URL` no longer grows without limit.
 - API responses rejected with 401 or 429 now have a valid `X-Request-ID`, and their log line shows the same ID.
 - `SECURITY.md` no longer says the app has no authentication; it now documents optional `FND_API_KEYS` and open HTML form routes.
 - The image classifier label check matched `ai` inside words such as `portrait`; it now compares whole tokens and known phrases.
