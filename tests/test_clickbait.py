@@ -15,7 +15,7 @@ def test_empty_and_whitespace_text_is_uncertain(detector, text):
     assert result["label"] == "uncertain"
     assert result["score"] == 0.0
     assert result["signals"] == []
-    assert result["method"] == "heuristic"
+    assert result["method"] == "Clickbait heuristic (offline)"
 
 
 @pytest.mark.parametrize("text", ["Hi.", "Wow!", "Okay", "Yes?"])
