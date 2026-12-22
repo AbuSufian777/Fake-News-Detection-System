@@ -6,6 +6,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Added
 
+- `fnd check --jsonl FILE` checks one article per line (plain text or JSON with a `text` field, `-` for stdin) and prints one JSON result per line.
 - Terminal CLI (`python -m fnd check "text"`, `python -m fnd check --url ... --json`, `python -m fnd media photo.jpg --json`, `python -m fnd version`). The text form prints label, confidence, separate AI-text and clickbait lines, evidence and the stage trail.
 - One-command setup script `scripts/quickstart.sh` (virtual environment, dependencies, `.env` creation, optional `--ml`, start the server) and `make factcheck-index` for the local ClaimReview index.
 - `.env` file support in `fnd/config.py`: `Settings.from_env()` loads the project `.env` automatically, real environment variables win, and `FND_DISABLE_DOTENV=true` disables the loader. Tests disable the loader so a local `.env` cannot change results.
