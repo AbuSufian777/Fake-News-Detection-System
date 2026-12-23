@@ -113,12 +113,24 @@ def create_app(
             # ProxyFix resolves remote_addr from the trusted hop; never trust the spoofable leftmost X-Forwarded-For entry.
             identifier = request.remote_addr or "unknown"
             provided = security.extract_api_key(request.headers)
-            if provided:
+            if is_api and settings.api_auth_enabled and provided:
                 identifier = "key:" + hashlib.sha256(provided.encode("utf-8")).hexdigest()[:16]
             result = rate_limiter.check(identifier)
             g.rate_limit_headers = result.headers()
             if not result.allowed:
-                response = jsonify({"error": "rate limit exceeded; try again later"})
+                if is_api:
+                    response = jsonify({"error": "rate limit exceeded; try again later"})
+                else:
+                    response = app.make_response(
+                        (
+                            render_template(
+                                "error.html",
+                                code=429,
+                                message="Too many requests. Please try again later.",
+                            ),
+                            429,
+                        )
+                    )
                 response.status_code = 429
                 response.headers.update(result.headers())
                 response.headers["Retry-After"] = str(result.reset_seconds)
