@@ -49,6 +49,15 @@ def test_api_fake_key_does_not_rotate_bucket_when_auth_disabled():
     assert second.status_code == 429
 
 
+def test_html_analyze_media_is_rate_limited():
+    client = make_client(api_keys=("correct-key",))
+    first = client.post("/analyze-media", data={})
+    second = client.post("/analyze-media", data={})
+    assert first.status_code != 429
+    assert second.status_code == 429
+    assert second.content_type.startswith("text/html")
+
+
 def test_html_predict_is_rate_limited():
     client = make_client(api_keys=("correct-key",))
     data = {"news_text": "The city council approved the new budget on Tuesday after a long public debate"}
